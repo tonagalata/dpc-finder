@@ -83,7 +83,7 @@ The December 2026 check found Raleigh Direct Primary Care permanently closed (no
 
 ## Map and lookups
 
-- Map tiles: [OpenStreetMap](https://www.openstreetmap.org/copyright), free with attribution (kept in the map corner and footer). OSM's tile servers are for light use; if traffic grows, switch the tile URL in `js/app.js` to a hosted provider such as MapTiler, Stadia Maps or Mapbox.
+- Map: [OpenFreeMap](https://openfreemap.org) vector tiles (free, no API key, no usage limits) drawn with MapLibre GL through the `maplibre-gl-leaflet` plugin, recolored to the app's palette in `recolor()` in `js/app.js` (light and dark versions; edit `PALETTE` to change colors). Attribution to OpenFreeMap, OpenMapTiles and OpenStreetMap is shown on the map and in the footer. If WebGL isn't available, the map falls back to standard OpenStreetMap tiles.
 - ZIP lookup: a built-in list for Raleigh–Durham ZIPs, and [Nominatim](https://nominatim.org/) for any other US ZIP (limit about 1 request per second; fine for personal use).
 
 ## Ideas for next steps

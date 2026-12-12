@@ -139,8 +139,10 @@ button{cursor:pointer}
 /* ---------- map ---------- */
 .mapw{position:relative;min-height:0}
 #map{position:absolute;inset:0;background:var(--fog)}
-.leaflet-tile-pane{filter:saturate(.3) contrast(.92) brightness(1.04)}
-@media (prefers-color-scheme:dark){.leaflet-tile-pane{filter:invert(1) hue-rotate(200deg) saturate(.35) brightness(.85) contrast(.9)}}
+/* Only used if the vector map can't load and we fall back to raster OSM tiles */
+.raster-map .leaflet-tile-pane{filter:saturate(.3) contrast(.92) brightness(1.04)}
+@media (prefers-color-scheme:dark){.raster-map .leaflet-tile-pane{filter:invert(1) hue-rotate(200deg) saturate(.35) brightness(.85) contrast(.9)}}
+.leaflet-gl-layer{z-index:1}
 .leaflet-container{font:inherit}
 .leaflet-control-zoom{border:0!important;box-shadow:var(--shadow)!important;border-radius:14px!important;overflow:hidden}
 .leaflet-control-zoom a{width:40px!important;height:40px!important;line-height:40px!important;background:var(--bg)!important;color:var(--ink)!important;border-color:var(--line)!important}

@@ -13,11 +13,16 @@
 <meta property="og:title" content="DPC Finder: direct primary care near you">
 <meta property="og:description" content="See what you'd pay at your age, compare practices side by side, and call in one tap.">
 <meta name="twitter:card" content="summary">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23171A3A'/%3E%3Cpath d='M9 16h4l2-5 3 10 2-5h3' fill='none' stroke='%23FF5C93' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta property="og:image" content="https://dpcfinder.org/icon-512.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -78,7 +83,7 @@
    <ol class="list" id="list" aria-live="polite"></ol>
    <footer class="foot">
     <p><strong>DPC isn't insurance.</strong> It covers primary care only, not the ER, hospital stays, surgery, specialists or imaging, and it doesn't count as coverage for special enrollment. Most members pair it with an insurance plan.</p>
-    <p>Listings come from public practice profiles checked December 2026, with no input from the practices. Confirm prices before you join. Map © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>
+    <p>Listings come from public practice profiles checked December 2026, with no input from the practices. Confirm prices before you join. Map: <a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a>, data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>
    </footer>
   </section>
   <aside class="drawer" id="drawer" aria-label="Practice details" hidden></aside>
@@ -97,6 +102,8 @@
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

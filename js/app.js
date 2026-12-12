@@ -50,7 +50,57 @@ function compute() {
 /* ---------- map ---------- */
 const map = L.map('map', { zoomControl: false, scrollWheelZoom: true }).setView(S.origin, 11);
 L.control.zoom({ position: 'bottomright' }).addTo(map);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+
+/* Basemap: OpenFreeMap vector tiles (free, no key), recolored to the app palette.
+   Falls back to standard OpenStreetMap raster tiles if WebGL or the plugin isn't available. */
+const ATTR = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+const darkMQ = matchMedia('(prefers-color-scheme: dark)');
+const PALETTE = {
+  light: { bg: '#F5F6FA', water: '#D3E2F6', green: '#E3EEE6', bldg: '#E8EAF1', road: '#FFFFFF', casing: '#DCDFEA', major: '#FBE0EA', majorCasing: '#F2C4D4', rail: '#D2D5E2', bound: '#C3C7DA', text: '#5A6080', place: '#2A2E52', halo: '#FFFFFF' },
+  dark:  { bg: '#0F1124', water: '#17213F', green: '#12252A', bldg: '#171B36', road: '#262B50', casing: '#0F1124', major: '#4A2141', majorCasing: '#2C1630', rail: '#262B50', bound: '#3A3F6E', text: '#9AA0C3', place: '#D8DBF0', halo: '#0F1124' }
+};
+function recolor(gl) {
+  const C = PALETTE[darkMQ.matches ? 'dark' : 'light'];
+  const style = gl.getStyle && gl.getStyle(); if (!style) return;
+  for (const l of style.layers) {
+    const sl = l['source-layer'] || '', id = l.id;
+    const set = (k, v) => { try { gl.setPaintProperty(id, k, v); } catch (e) {} };
+    if (l.type === 'background') set('background-color', C.bg);
+    else if (sl === 'water' && l.type === 'fill') { set('fill-color', C.water); set('fill-outline-color', C.water); }
+    else if (sl === 'waterway' && l.type === 'line') set('line-color', C.water);
+    else if ((sl === 'park' || sl === 'landcover') && l.type === 'fill') { set('fill-color', C.green); set('fill-opacity', 1); }
+    else if (sl === 'landuse' && l.type === 'fill') set('fill-color', C.bg);
+    else if (sl === 'building' && l.type.startsWith('fill')) { set(l.type === 'fill' ? 'fill-color' : 'fill-extrusion-color', C.bldg); if (l.type === 'fill') set('fill-outline-color', C.bldg); }
+    else if (sl === 'transportation' && l.type === 'line') {
+      const major = /motorway|trunk|primary/.test(id), casing = /casing|outline/.test(id);
+      set('line-color', /rail|transit/.test(id) ? C.rail : casing ? (major ? C.majorCasing : C.casing) : (major ? C.major : C.road));
+    }
+    else if (sl === 'aeroway' && l.type === 'fill') set('fill-color', C.bldg);
+    else if (sl === 'boundary' && l.type === 'line') set('line-color', C.bound);
+    else if (l.type === 'symbol') {
+      set('text-color', sl === 'place' ? C.place : C.text);
+      set('text-halo-color', C.halo); set('text-halo-width', 1.4);
+      if (sl === 'poi') { try { gl.setLayoutProperty(id, 'visibility', 'none'); } catch (e) {} }
+    }
+  }
+}
+let fallbackDone = false;
+(function addBasemap() {
+  try {
+    if (!L.maplibreGL || !window.maplibregl) throw new Error('vector map unavailable');
+    const glLayer = L.maplibreGL({ style: 'https://tiles.openfreemap.org/styles/positron' }).addTo(map);
+    map.attributionControl.addAttribution(ATTR);
+    const gl = glLayer.getMaplibreMap();
+    gl.on('style.load', () => recolor(gl));
+    gl.on('error', e => { if (!fallbackDone && e && e.error && /style/i.test(String(e.error.message))) rasterFallback(); });
+    darkMQ.addEventListener('change', () => recolor(gl));
+  } catch (e) { rasterFallback(); }
+})();
+function rasterFallback() {
+  if (fallbackDone) return; fallbackDone = true;
+  document.documentElement.classList.add('raster-map');
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+}
 const layer = L.layerGroup().addTo(map);
 
 function pinHtml(p) {
