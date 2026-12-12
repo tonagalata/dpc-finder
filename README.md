@@ -2,6 +2,8 @@
 
 A search-and-locate directory for **direct primary care (DPC)** practices, like Zocdoc without the booking and without needing the practices to sign up. Enter a ZIP code and your age to see each practice's monthly fee for that age, enrollment fee, first-year cost, hours, contact info and what's included. Results are listed and shown on an OpenStreetMap map.
 
+Live at **https://dpcfinder.org**.
+
 It's a static site (plain HTML, CSS and JavaScript, no build step), so it runs free on GitHub Pages.
 
 ## Features
@@ -31,6 +33,12 @@ It's a static site (plain HTML, CSS and JavaScript, no build step), so it runs f
    ```
 3. On GitHub, open the repo's **Settings → Pages** and set **Source** to **GitHub Actions**.
 4. The included workflow (`.github/workflows/pages.yml`) deploys on every push to `main`. Your site will be at `https://YOUR-USERNAME.github.io/dpc-finder/`.
+
+## Custom domain (dpcfinder.org)
+
+- DNS at your registrar: four `A` records for `@` pointing to 185.199.108.153, 185.199.109.153, 185.199.110.153 and 185.199.111.153; four `AAAA` records for `@` pointing to 2606:50c0:8000::153, 2606:50c0:8001::153, 2606:50c0:8002::153 and 2606:50c0:8003::153; and a `CNAME` for `www` pointing to `YOUR-USERNAME.github.io`.
+- GitHub: Settings → Pages → Custom domain → `dpcfinder.org`, then tick Enforce HTTPS once it's offered.
+- No `CNAME` file is needed, because the site deploys with a custom Actions workflow.
 
 ## Run it locally
 
