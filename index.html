@@ -2,67 +2,92 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#171A3A">
 <title>DPC Finder</title>
-<meta name="description" content="Find direct primary care (DPC) practices near you. Compare monthly fees for your age, enrollment fees, first-year cost, hours and what's included.">
+<meta name="description" content="Find direct primary care near you. See what you'd pay at your age, compare practices side by side, and call in one tap.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23171A3A'/%3E%3Cpath d='M9 16h4l2-5 3 10 2-5h3' fill='none' stroke='%23FF5C93' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<header class="band">
- <div class="wrap">
-  <h1>DPC Finder</h1>
-  <p>Find direct primary care near you: a flat monthly fee for your doctor, no insurance billing. Enter your ZIP and age to see what you'd actually pay.</p>
-  <form id="f" class="ctrl" autocomplete="off">
-   <div><label for="zip">ZIP code</label><div class="zipr"><input id="zip" type="text" inputmode="numeric" maxlength="5" value="27609"><button type="button" id="loc" class="btn ghost" title="Use my location">Near me</button></div></div>
-   <div><label for="age">Your age</label><input id="age" type="number" inputmode="numeric" min="0" max="110" value="40"></div>
-   <div><label for="rad">Distance</label><select id="rad"><option value="5">Within 5 miles</option><option value="10">Within 10 miles</option><option value="25" selected>Within 25 miles</option><option value="50">Within 50 miles</option></select></div>
-   <div><label for="max">Max monthly fee: <b id="maxv">$100</b></label><input id="max" type="range" min="30" max="150" step="5" value="100"></div>
-   <div><label for="mode">Care type</label><select id="mode"><option value="all">In-person and virtual</option><option value="in">In-person only</option><option value="virtual">Virtual only</option></select></div>
-   <div><label for="sort">Sort by</label><select id="sort"><option value="dist">Distance</option><option value="price">Monthly fee</option><option value="year">First-year cost</option></select></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="i-loc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></symbol>
+ <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h3l2 5-2.5 1.5a11 11 0 0 0 6 6L15 14l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></symbol>
+ <symbol id="i-web" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+ <symbol id="i-dir" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+ <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+ <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+ <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+ <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+ <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></symbol>
+ <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
+ <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+ <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/></symbol>
+ <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+ <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+ <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4 2 4H5"/></symbol>
+</svg>
+
+<div class="app" id="app">
+ <header class="top">
+  <a class="brand" href="./" aria-label="DPC Finder home">
+   <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9"/><path d="M9 16h4l2-5 3 10 2-5h3"/></svg>
+   <span>DPC Finder</span>
+  </a>
+  <form class="search" id="search" autocomplete="off" role="search">
+   <label class="fld zip"><span>Near</span><input id="zip" inputmode="numeric" maxlength="5" placeholder="ZIP code" aria-label="ZIP code"></label>
+   <button type="button" class="locate" id="loc" aria-label="Use my location" title="Use my location"><svg class="ic"><use href="#i-loc"/></svg></button>
+   <label class="fld age"><span>Your age</span><input id="age" type="number" inputmode="numeric" min="0" max="110" aria-label="Your age"></label>
   </form>
-  <div class="chk">
-   <label><input id="acc" type="checkbox"> Accepting new patients only</label>
-   <label><input id="unk" type="checkbox" checked> Include practices that don't post prices</label>
-  </div>
-  <p id="msg" role="status"></p>
- </div>
-</header>
+  <button class="tray-btn" id="trayBtn" type="button" hidden><span id="trayN">0</span> to compare</button>
+ </header>
 
-<main class="band">
- <div class="wrap grid">
-  <section class="mapw" aria-label="Map of results"><div id="map"></div></section>
-  <section aria-label="Results">
-   <h2 id="count">Loading practices…</h2>
-   <p id="sub"></p>
-   <div id="list"></div>
+ <nav class="pills" aria-label="Filters">
+  <button class="pill" type="button" data-pop="dist" aria-haspopup="dialog" aria-expanded="false"><span id="pDist">Within 25 mi</span><svg class="ic sm"><use href="#i-down"/></svg></button>
+  <button class="pill" type="button" data-pop="price" aria-haspopup="dialog" aria-expanded="false"><span id="pPrice">Up to $100/mo</span><svg class="ic sm"><use href="#i-down"/></svg></button>
+  <button class="pill tog" type="button" id="pAcc" aria-pressed="false">Taking new patients</button>
+  <div class="seg" role="radiogroup" aria-label="Care type">
+   <button type="button" role="radio" data-mode="all" aria-checked="true">All</button>
+   <button type="button" role="radio" data-mode="in" aria-checked="false">In person</button>
+   <button type="button" role="radio" data-mode="virtual" aria-checked="false">Virtual</button>
+  </div>
+  <button class="pill tog" type="button" id="pUnk" aria-pressed="true">Show unpriced</button>
+  <button class="pill" type="button" data-pop="sort" aria-haspopup="dialog" aria-expanded="false"><span id="pSort">Closest first</span><svg class="ic sm"><use href="#i-down"/></svg></button>
+ </nav>
+
+ <div class="pop" id="pop" role="dialog" aria-modal="false" hidden></div>
+
+ <main class="body">
+  <section class="side" aria-label="Results">
+   <div class="sum">
+    <h1 id="count">Finding practices</h1>
+    <p id="sub">Direct primary care: one flat monthly fee for your doctor, no insurance billing.</p>
+   </div>
+   <ol class="list" id="list" aria-live="polite"></ol>
+   <footer class="foot">
+    <p><strong>DPC isn't insurance.</strong> It covers primary care only, not the ER, hospital stays, surgery, specialists or imaging, and it doesn't count as coverage for special enrollment. Most members pair it with an insurance plan.</p>
+    <p>Listings come from public practice profiles checked December 2026, with no input from the practices. Confirm prices before you join. Map © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>
+   </footer>
   </section>
- </div>
-</main>
+  <aside class="drawer" id="drawer" aria-label="Practice details" hidden></aside>
+  <section class="mapw" aria-label="Map"><div id="map"></div></section>
+ </main>
 
-<section class="band" id="cmpb" hidden>
- <div class="wrap">
-  <h2>Side-by-side</h2>
-  <p>Pick up to 3 practices with "Compare". Lowest cost is marked.</p>
-  <div class="tw" id="cmp"></div>
- </div>
-</section>
+ <button class="viewtog" id="viewTog" type="button"><svg class="ic"><use href="#i-map"/></svg><span>Map</span></button>
+ <div class="tray" id="tray" hidden></div>
+</div>
 
-<section class="band about">
- <div class="wrap">
-  <h2>Before you join</h2>
-  <div class="cols">
-   <div><h3>Questions to ask</h3><ul><li>Month to month, or a minimum term?</li><li>Any enrollment or first-visit fee?</li><li>Which labs, tests and generic drugs are included or discounted?</li><li>Do you help find cash prices for imaging, specialists and urgent care?</li><li>Can I reach you after hours?</li></ul></div>
-   <div><h3>Paying with an HSA</h3><p>Since 2026, a DPC fee of $150 a month or less ($300 for a family) can be paid tax-free from a Health Savings Account, if you also have an HSA-eligible plan such as a bronze or catastrophic plan.</p></div>
-   <div><h3>Where these listings come from</h3><p>Public practice profiles (DPC Frontier, BBB and business listings), checked December 2026, with no input from the practices. Prices change: confirm before you join. <span id="reps"></span></p></div>
-  </div>
-  <p class="warn"><b>DPC isn't insurance.</b> A membership covers primary care only: no ER, hospital stays, surgery, specialists or imaging. It doesn't count as health coverage for special enrollment, so most members pair it with an insurance plan.</p>
- </div>
-</section>
+<dialog class="modal" id="cmpDlg" aria-labelledby="cmpH">
+ <div class="mhead"><h2 id="cmpH">Compare practices</h2><button class="iconbtn" type="button" data-close aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+ <div class="mbody" id="cmpBody"></div>
+</dialog>
 
-<footer class="band"><div class="wrap">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Listings are for information only and aren't medical or insurance advice.</div></footer>
+<div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="js/app.js"></script>

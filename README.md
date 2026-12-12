@@ -13,6 +13,7 @@ It's a static site (plain HTML, CSS and JavaScript, no build step), so it runs f
 - Map with numbered pins (Leaflet + OpenStreetMap)
 - Practice cards with call, website and directions buttons, plus full details
 - Compare up to 3 practices side by side
+- Hides practices that are permanently closed and flags ones that can't be confirmed open
 - "Report outdated info" form (not wired to a backend yet)
 - Remembers your search in the browser
 
@@ -57,9 +58,20 @@ All practices live in `data/practices.json`. Each entry:
 | `mode` | `"in"` (in-person) or `"virtual"` |
 | `hours`, `doc`, `since`, `ages`, `talk`, `disc` | Hours, doctor, year opened, ages seen, how to reach the doctor, what's discounted |
 | `src`, `checked` | Where the data came from and when it was last checked (`YYYY-MM`) |
+| `status` | `"open"`, `"closed"` (hidden from results) or `"unverified"` (shown with a warning) |
+| `statusChecked`, `statusSrc`, `statusNote` | When and how the status was checked, and an optional explanation |
 | `note` | Optional extra note |
 
 The current listings cover the Raleigh–Durham, NC area and were gathered from public practice profiles (DPC Frontier, BBB and business listings) in December 2026. They haven't been confirmed with the practices, so prices and availability may be out of date.
+
+## Keeping listings current
+
+Practices close and move, so check status regularly.
+
+- **By script:** `GOOGLE_MAPS_API_KEY=your-key node scripts/check-status.mjs` looks up each practice with the Google Places API (New) and sets `status` to `open`, `closed` or `unverified`.
+- **Automatically:** add a repository secret named `GOOGLE_MAPS_API_KEY` (Settings → Secrets and variables → Actions). The `Check practices are still open` workflow then runs on the 1st of each month, commits any changes and redeploys the site. Without the secret it skips.
+
+The December 2026 check found Raleigh Direct Primary Care permanently closed (now hidden), Doctor Direct moved to 5620 Six Forks Rd, and no current listing for Olical Health (shown with a warning).
 
 ## Map and lookups
 

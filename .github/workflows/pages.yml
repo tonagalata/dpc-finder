@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Pushes made by the status-check bot don't trigger workflows on their own, so redeploy after it runs.
+  workflow_run:
+    workflows: ["Check practices are still open"]
+    types: [completed]
 
 permissions:
   contents: read
