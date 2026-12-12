@@ -1,0 +1,78 @@
+# DPC Finder
+
+A search-and-locate directory for **direct primary care (DPC)** practices, like Zocdoc without the booking and without needing the practices to sign up. Enter a ZIP code and your age to see each practice's monthly fee for that age, enrollment fee, first-year cost, hours, contact info and what's included. Results are listed and shown on an OpenStreetMap map.
+
+It's a static site (plain HTML, CSS and JavaScript, no build step), so it runs free on GitHub Pages.
+
+## Features
+
+- Search by ZIP code (any US ZIP) or "Near me" (browser location)
+- Prices for your age, plus one-time fees and a first-year cost
+- Filter by distance, maximum monthly fee, accepting new patients, in-person or virtual
+- Sort by distance, monthly fee or first-year cost
+- Map with numbered pins (Leaflet + OpenStreetMap)
+- Practice cards with call, website and directions buttons, plus full details
+- Compare up to 3 practices side by side
+- "Report outdated info" form (not wired to a backend yet)
+- Remembers your search in the browser
+
+## Deploy to GitHub Pages
+
+1. Create a new repository on GitHub (for example `dpc-finder`). Don't add a README.
+2. From this folder:
+   ```bash
+   git init
+   git add .
+   git commit -m "DPC Finder"
+   git branch -M main
+   git remote add origin https://github.com/YOUR-USERNAME/dpc-finder.git
+   git push -u origin main
+   ```
+3. On GitHub, open the repo's **Settings → Pages** and set **Source** to **GitHub Actions**.
+4. The included workflow (`.github/workflows/pages.yml`) deploys on every push to `main`. Your site will be at `https://YOUR-USERNAME.github.io/dpc-finder/`.
+
+## Run it locally
+
+The page loads its data with `fetch`, so open it through a local server, not by double-clicking `index.html`:
+
+```bash
+python3 -m http.server 8000
+# then open http://localhost:8000
+```
+
+## Editing the listings
+
+All practices live in `data/practices.json`. Each entry:
+
+| Field | Meaning |
+|---|---|
+| `id` | Unique short id |
+| `name`, `city`, `addr` | Display name, area label, full address |
+| `lat`, `lng` | Map position (`null` for virtual practices) |
+| `phone`, `web` | Contact (`null` if unknown) |
+| `tiers` | Monthly prices by age: `[[minAge, maxAge, price], ...]`, or `null` if not posted |
+| `start`, `startText` | One-time fee in dollars (`null` if unknown) and its label |
+| `other`, `family` | Other fees and family pricing, as text |
+| `acc` | Accepting new patients: `true`, `false` or `null` (unknown) |
+| `mode` | `"in"` (in-person) or `"virtual"` |
+| `hours`, `doc`, `since`, `ages`, `talk`, `disc` | Hours, doctor, year opened, ages seen, how to reach the doctor, what's discounted |
+| `src`, `checked` | Where the data came from and when it was last checked (`YYYY-MM`) |
+| `note` | Optional extra note |
+
+The current listings cover the Raleigh–Durham, NC area and were gathered from public practice profiles (DPC Frontier, BBB and business listings) in December 2026. They haven't been confirmed with the practices, so prices and availability may be out of date.
+
+## Map and lookups
+
+- Map tiles: [OpenStreetMap](https://www.openstreetmap.org/copyright), free with attribution (kept in the map corner and footer). OSM's tile servers are for light use; if traffic grows, switch the tile URL in `js/app.js` to a hosted provider such as MapTiler, Stadia Maps or Mapbox.
+- ZIP lookup: a built-in list for Raleigh–Durham ZIPs, and [Nominatim](https://nominatim.org/) for any other US ZIP (limit about 1 request per second; fine for personal use).
+
+## Ideas for next steps
+
+- Wire "Report outdated info" to a form service or small API
+- Add more regions (Maryland next) and a script that refreshes `practices.json`
+- Let practices claim and update their own listing
+- Insurance pairing: show DPC fee plus a bronze or short-term plan as a total monthly cost
+
+## Disclaimer
+
+DPC isn't health insurance. Listings are for information only and aren't medical, legal or insurance advice.
