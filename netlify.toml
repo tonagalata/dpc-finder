@@ -1,0 +1,13 @@
+# Netlify detects Next.js and uses its Next.js runtime automatically.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Old static-site paths from the GitHub Pages version
+[[redirects]]
+  from = "/index.html"
+  to = "/"
+  status = 301

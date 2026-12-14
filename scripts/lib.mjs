@@ -1,0 +1,128 @@
+// Shared helpers for the data scripts (Node 18+, no dependencies).
+import { readFile } from 'node:fs/promises';
+import { createClient } from '@libsql/client';
+
+// Scripts read TURSO_DATABASE_URL / TURSO_AUTH_TOKEN from the environment (npm scripts load .env).
+export function db() {
+  if (!process.env.TURSO_DATABASE_URL) { console.error('Set TURSO_DATABASE_URL (and TURSO_AUTH_TOKEN) first. See .env.example.'); process.exit(1); }
+  return (db.c ??= createClient({ url: process.env.TURSO_DATABASE_URL, authToken: process.env.TURSO_AUTH_TOKEN }));
+}
+export const UA = 'DPCFinder/2.0 (+https://dpcfinder.org)';
+export const month = () => new Date().toISOString().slice(0, 7);
+export const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Column <-> object field mapping (objects use the same shape as data/practices.json)
+const MAP = { id: 'id', name: 'name', city: 'city', state: 'state', zip: 'zip', addr: 'addr', lat: 'lat', lng: 'lng', phone: 'phone', web: 'web',
+  tiers: 'tiers', start: 'start', start_text: 'startText', other: 'other', family: 'family', acc: 'acc', mode: 'mode', hours: 'hours', doc: 'doc',
+  since: 'since', ages: 'ages', talk: 'talk', disc: 'disc', note: 'note', src: 'src', checked: 'checked', listing: 'listing', status: 'status',
+  status_checked: 'statusChecked', status_src: 'statusSrc', status_note: 'statusNote', npi: 'npi', osm: 'osm', taxonomy: 'taxonomy', confidence: 'confidence' };
+const COLS = Object.keys(MAP);
+export function fromRow(r) {
+  const o = {};
+  for (const c of COLS) { const v = r[c]; if (v != null) o[MAP[c]] = v; }
+  o.tiers = r.tiers ? JSON.parse(r.tiers) : null;
+  o.acc = r.acc == null ? null : Number(r.acc) === 1;
+  for (const k of ['lat', 'lng', 'start', 'since']) if (o[k] != null) o[k] = Number(o[k]);
+  return o;
+}
+function toArgs(p) {
+  return COLS.map(c => {
+    const v = p[MAP[c]];
+    if (c === 'tiers') return v ? JSON.stringify(v) : null;
+    if (c === 'acc') return v == null ? null : v ? 1 : 0;
+    return v === undefined ? null : v;
+  });
+}
+const UPSERT = `INSERT INTO practices (${COLS.join(',')}) VALUES (${COLS.map(() => '?').join(',')})
+  ON CONFLICT(id) DO UPDATE SET ${COLS.filter(c => c !== 'id').map(c => `${c}=excluded.${c}`).join(',')}, updated_at=datetime('now')`;
+
+export async function loadPractices() {
+  const r = await db().execute('SELECT * FROM practices');
+  return r.rows.map(fromRow);
+}
+/** Upserts the given practices (all of them, or just the changed ones). */
+export async function savePractices(list) {
+  for (let i = 0; i < list.length; i += 100) {
+    await db().batch(list.slice(i, i + 100).map(p => ({ sql: UPSERT, args: toArgs(p) })), 'write');
+  }
+}
+export async function setupSchema() {
+  const sql = await readFile(new URL('../db/schema.sql', import.meta.url), 'utf8');
+  await db().executeMultiple(sql);
+}
+
+export const norm = s => String(s || '').toLowerCase().replace(/&/g, 'and').replace(/\b(pllc|llc|pc|pa|inc|md|do|ltd|corp|corporation|the)\b/g, '').replace(/[^a-z0-9]/g, '');
+export const zip5 = z => String(z || '').replace(/\D/g, '').slice(0, 5);
+export const keyOf = p => norm(p.name) + ':' + zip5(p.zip || (p.addr || '').match(/\b\d{5}\b(?!.*\b\d{5}\b)/)?.[0]);
+
+const SMALL = new Set(['of', 'and', 'the', 'for', 'at', 'in', 'on']);
+const KEEP = new Set(['DPC', 'MD', 'DO', 'PA', 'NP', 'PLLC', 'LLC', 'PC', 'USA', 'II', 'III', 'IV']);
+export function titleCase(s) {
+  return String(s || '').toLowerCase().split(/(\s+|-|\/)/).map((w, i) => {
+    const up = w.toUpperCase();
+    if (KEEP.has(up.replace(/[^A-Z]/g, ''))) return up;
+    if (i > 0 && SMALL.has(w)) return w;
+    return w.charAt(0).toUpperCase() + w.slice(1);
+  }).join('').replace(/\b(Pllc|Llc|Inc|Pc|Pa)\.?$/i, '').trim().replace(/,\s*$/, '');
+}
+export function slug(name, zip) {
+  return (String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) + '-' + zip5(zip)).replace(/-$/, '');
+}
+export function phoneFmt(p) {
+  const d = String(p || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+  return d.length === 10 ? `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}` : null;
+}
+
+// US Census Bureau geocoder: free, no key, public domain results.
+export async function geocode(street, city, state, zip) {
+  const address = [street, city, state, zip5(zip)].filter(Boolean).join(', ');
+  if (!street) return null;
+  const url = 'https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?benchmark=Public_AR_Current&format=json&address=' + encodeURIComponent(address);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const r = await fetch(url, { headers: { 'User-Agent': UA } });
+      if (!r.ok) throw new Error(r.status);
+      const j = await r.json();
+      const m = j?.result?.addressMatches?.[0];
+      return m ? { lat: +m.coordinates.y.toFixed(5), lng: +m.coordinates.x.toFixed(5) } : null;
+    } catch (e) { await sleep(1000 * (attempt + 1)); }
+  }
+  return null;
+}
+
+// A new practice in the app's format, with everything we don't know marked "Not posted".
+export function basicListing({ name, street, street2, city, state, zip, phone, web, lat, lng, src, npi, osm, taxonomy }) {
+  const z = zip5(zip);
+  return {
+    id: slug(name, z), name, city: titleCase(city), state,
+    addr: `${[street, street2].filter(Boolean).map(x => /[a-z]/.test(x) ? x : titleCase(x)).join(', ')}, ${titleCase(city)}, ${state} ${z}`,
+    zip: z, lat, lng, phone: phoneFmt(phone), web: web || null,
+    tiers: null, start: null, startText: 'Not posted', other: 'Not posted', family: 'Not posted',
+    acc: null, mode: 'in', hours: 'Not posted', doc: 'Not posted', since: null, ages: 'Not posted',
+    talk: 'Not posted', disc: 'Not posted',
+    src, checked: month(), listing: 'basic',
+    status: 'unverified', statusChecked: month(), statusSrc: src,
+    statusNote: 'Found in public records. Prices and details haven’t been checked yet.',
+    ...(npi ? { npi } : {}), ...(osm ? { osm } : {}), ...(taxonomy ? { taxonomy } : {})
+  };
+}
+
+// Adds candidates that aren't already listed (matched by NPI, name + ZIP, or name within ~0.3 miles).
+export function mergeInto(list, candidates) {
+  const npis = new Set(list.map(p => p.npi).filter(Boolean));
+  const keys = new Set(list.map(keyOf));
+  const near = (a, b) => a.lat != null && b.lat != null && Math.abs(a.lat - b.lat) < 0.005 && Math.abs(a.lng - b.lng) < 0.005;
+  const ids = new Set(list.map(p => p.id));
+  const added = [];
+  for (const c of candidates) {
+    if (c.npi && npis.has(c.npi)) continue;
+    if (keys.has(keyOf(c))) continue;
+    if (list.some(p => norm(p.name) === norm(c.name) && near(p, c))) continue;
+    let id = c.id, n = 2; while (ids.has(id)) id = `${c.id}-${n++}`;
+    c.id = id; ids.add(id); keys.add(keyOf(c)); if (c.npi) npis.add(c.npi);
+    list.push(c); added.push(c);
+  }
+  return added;
+}
+
+export const STATES = ['AL','AK','AZ','AR','CA','CO','CT','DE','DC','FL','GA','HI','ID','IL','IN','IA','KS','KY','LA','ME','MD','MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ','NM','NY','NC','ND','OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VT','VA','WA','WV','WI','WY'];

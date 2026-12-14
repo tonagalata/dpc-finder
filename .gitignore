@@ -1,4 +1,19 @@
-.DS_Store
 node_modules/
+.next/
+out/
+.netlify/
+*.db
+*.db-*
 .env
-NPPES_Data_Dissemination_November_2026_V2/*
+.env.local
+.env*.local
+next-env.d.ts
+*.tsbuildinfo
+.DS_Store
+data/candidates.json
+data/unplaced.json
+
+# NPPES download (about 10 GB); keep it out of git
+NPPES_Data_Dissemination_*/
+NPPES_Data_Dissemination_*.zip
+data/enrich-report.csv

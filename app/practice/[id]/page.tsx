@@ -1,0 +1,82 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { getPractice } from '@/lib/db';
+import { directionsUrl, money, notPosted, telHref, tierLabel } from '@/lib/format';
+import { Icon, Logo } from '@/components/Icon';
+import { LeadButton, TrackedLink } from '@/components/Lead';
+import { sponsorOf } from '@/lib/sponsors';
+
+export const revalidate = 3600;
+
+type Params = { params: Promise<{ id: string }> };
+
+function priceLine(tiers: [number, number, number][] | null) {
+  if (!tiers) return null;
+  const lo = Math.min(...tiers.map(t => t[2])), hi = Math.max(...tiers.map(t => t[2]));
+  return lo === hi ? `$${lo} a month` : `$${lo}–$${hi} a month depending on age`;
+}
+
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const p = await getPractice((await params).id);
+  if (!p) return { title: 'Practice not found' };
+  const price = priceLine(p.tiers);
+  const where = p.mode === 'virtual' ? 'virtual care' : `${p.addr.split(',').slice(-2, -1)[0]?.trim() || p.city}, ${p.state}`;
+  return {
+    title: `${p.name}: direct primary care in ${where}`,
+    description: `${p.name} is a direct primary care practice${p.mode === 'virtual' ? ' offering virtual care' : ` in ${where}`}.${price ? ` Membership: ${price}.` : ''} See prices, hours and how to join.`,
+    alternates: { canonical: `/practice/${p.id}` },
+    robots: p.status === 'closed' ? { index: false } : undefined
+  };
+}
+
+export default async function PracticePage({ params }: Params) {
+  const p = await getPractice((await params).id);
+  if (!p) notFound();
+  const sp = p.status !== 'closed' && !!(await sponsorOf(p.id));
+  const price = priceLine(p.tiers);
+  const facts = ([
+    ['Hours', p.hours], ['Reach your doctor', p.talk], ['Discounted for members', p.disc], ['Doctor', p.doc],
+    ['Ages seen', p.ages], ['Joining fee', p.start == null ? 'Not posted' : p.start ? money(p.start) : 'None'],
+    ['Other fees', p.other], ['Family pricing', p.family]
+  ] as [string, string][]).filter(([, v]) => !notPosted(v));
+  const jsonLd = {
+    '@context': 'https://schema.org', '@type': 'MedicalClinic', name: p.name, url: `https://dpcfinder.org/practice/${p.id}`,
+    ...(p.web ? { sameAs: [p.web] } : {}), ...(p.phone ? { telephone: p.phone } : {}),
+    ...(p.mode !== 'virtual' ? { address: { '@type': 'PostalAddress', streetAddress: p.addr.split(',').slice(0, -2).join(',').trim(), addressLocality: p.addr.split(',').slice(-2, -1)[0]?.trim(), addressRegion: p.state, postalCode: p.zip, addressCountry: 'US' } } : {}),
+    ...(p.lat != null ? { geo: { '@type': 'GeoCoordinates', latitude: p.lat, longitude: p.lng } } : {}),
+    medicalSpecialty: 'PrimaryCare'
+  };
+
+  return (
+    <div className="page">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+      <header className="ptop"><Link className="brand" href="/"><Logo /><span>DPC Finder</span></Link></header>
+      <main className="pmain">
+        <p className="crumb"><Link href="/">Find DPC near you</Link>{p.state && <> / {p.state}</>}</p>
+        <h1>{p.name}</h1>
+        <p className="where">{p.mode === 'virtual' ? 'Virtual direct primary care' : p.addr}</p>
+        {p.status === 'closed' && <div className="alert"><b>This practice has closed.</b> {p.statusNote} <Link href="/">Find another practice nearby.</Link></div>}
+        {p.status === 'unverified' && <div className="alert"><b>{p.listing === 'basic' ? 'New listing.' : 'Check it’s still open.'}</b> {p.listing === 'basic' ? 'We found this practice in public records and haven’t checked its prices or details yet. Call to confirm it offers direct primary care.' : p.statusNote}</div>}
+        <div className="hero">
+          {price ? <div className="big"><b>{price.split(' ')[0]}</b><span>{price.split(' ').slice(1).join(' ')}</span></div>
+            : <div className="big"><b style={{ fontSize: 28 }}>Call for price</b></div>}
+          {p.acc != null && <p>{p.acc ? 'Taking new patients.' : 'Not taking new patients right now.'}</p>}
+        </div>
+        <div className="actions">
+          {p.phone && <TrackedLink practiceId={p.id} type="call" sponsored={sp} className="btn primary" href={telHref(p.phone)}><Icon name="phone" />Call {p.phone}</TrackedLink>}
+          {sp && <LeadButton practice={{ id: p.id, name: p.name }} />}
+          {p.web && <TrackedLink practiceId={p.id} type="website" sponsored={sp} className="btn" href={p.web} target="_blank" rel="noopener"><Icon name="web" />Website</TrackedLink>}
+          {p.lat != null && <TrackedLink practiceId={p.id} type="directions" sponsored={sp} className="btn" href={directionsUrl(p)} target="_blank" rel="noopener"><Icon name="dir" />Directions</TrackedLink>}
+          <Link className="btn dark" href={`/?p=${p.id}`}><Icon name="map" />See it on the map with your price</Link>
+        </div>
+        {p.tiers && <section className="sec"><h2>Monthly fee by age</h2><div className="tiers">{p.tiers.map(t => <div key={t.join()} className="tier"><span>{tierLabel(t)}</span><span>${t[2]}/mo</span></div>)}</div></section>}
+        {facts.length > 0 && <section className="sec"><h2>Good to know</h2><dl className="facts2">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>}
+        {p.note && <section className="sec"><h2>From the practice</h2><p>{p.note}</p></section>}
+        <section className="sec"><h2>What direct primary care covers</h2>
+          <p>A DPC membership covers primary care from your own doctor for a flat monthly fee, with no insurance billing. It doesn’t cover the ER, hospital stays, surgery, specialists or imaging, and it doesn’t count as health insurance, so most members pair it with an insurance plan.</p></section>
+        <p className="src">Details from {p.src}{p.checked ? `, checked ${p.checked}` : ''}.{p.status === 'open' && p.statusChecked ? ` Confirmed open ${p.statusChecked}.` : ''} Run this practice? <Link href={`/?p=${p.id}`}>Update the listing</Link>.</p>
+      </main>
+    </div>
+  );
+}

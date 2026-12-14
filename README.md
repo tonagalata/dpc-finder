@@ -1,97 +1,150 @@
 # DPC Finder
 
-A search-and-locate directory for **direct primary care (DPC)** practices, like Zocdoc without the booking and without needing the practices to sign up. Enter a ZIP code and your age to see each practice's monthly fee for that age, enrollment fee, first-year cost, hours, contact info and what's included. Results are listed and shown on an OpenStreetMap map.
+A search-and-locate directory for **direct primary care (DPC)** practices at **https://dpcfinder.org**. Enter a ZIP code and your age to see each practice's monthly fee for that age, joining fee, first-year cost, hours and contact details, on a map and in a list. Practices can add or update their own listing; you approve changes in `/admin`.
 
-Live at **https://dpcfinder.org**.
+**Stack:** Next.js 16 (App Router, TypeScript) · Turso (libSQL) database · Netlify hosting · Leaflet + MapLibre with OpenFreeMap tiles.
 
-It's a static site (plain HTML, CSS and JavaScript, no build step), so it runs free on GitHub Pages.
+## Project layout
 
-## Features
+| Path | What it is |
+|---|---|
+| `app/page.tsx` | Home: the finder (map, list, filters, compare) |
+| `app/practice/[id]/` | One page per practice, for search engines and sharing |
+| `app/admin/` | Your admin: practice submissions, sponsors, invoices (password protected) |
+| `app/clinic/` | Sponsor clinics' dashboard: clicks, leads, budget, billing |
+| `app/api/` | `practices` (search near a point), `zip/[zip]` (ZIP → map point), `submissions` (add/update/report forms), `track` (sponsored views, clicks, taps), `leads` (Request info) |
+| `components/` | `Finder` (main UI), `MapView`, `Detail`, `Dialogs` (compare, submit) |
+| `lib/` | `db.ts` (Turso queries), `apply.ts` (publishing a submission), `sponsors.ts` (sponsorships, billing rules, stats), `clinic.ts` (clinic logins), `format.ts`, `auth.ts` |
+| `proxy.ts` | Sends signed-out visitors from `/admin` to the sign-in page (Next 16's replacement for middleware) |
+| `db/schema.sql` | Database tables |
+| `scripts/` | `db-setup`, `discover` (find practices nationwide), `check-status` (drop closed ones) |
+| `data/practices.json` | Starter listings, imported on first setup |
 
-- Search by ZIP code (any US ZIP) or "Near me" (browser location)
-- Prices for your age, plus one-time fees and a first-year cost
-- Filter by distance, maximum monthly fee, accepting new patients, in-person or virtual
-- Sort by distance, monthly fee or first-year cost
-- Map with numbered pins (Leaflet + OpenStreetMap)
-- Practice cards with call, website and directions buttons, plus full details
-- Compare up to 3 practices side by side
-- Hides practices that are permanently closed and flags ones that can't be confirmed open
-- "Report outdated info" form (not wired to a backend yet)
-- Remembers your search in the browser
-
-## Deploy to GitHub Pages
-
-1. Create a new repository on GitHub (for example `dpc-finder`). Don't add a README.
-2. From this folder:
-   ```bash
-   git init
-   git add .
-   git commit -m "DPC Finder"
-   git branch -M main
-   git remote add origin https://github.com/YOUR-USERNAME/dpc-finder.git
-   git push -u origin main
-   ```
-3. On GitHub, open the repo's **Settings → Pages** and set **Source** to **GitHub Actions**.
-4. The included workflow (`.github/workflows/pages.yml`) deploys on every push to `main`. Your site will be at `https://YOUR-USERNAME.github.io/dpc-finder/`.
-
-## Custom domain (dpcfinder.org)
-
-- DNS at your registrar: four `A` records for `@` pointing to 185.199.108.153, 185.199.109.153, 185.199.110.153 and 185.199.111.153; four `AAAA` records for `@` pointing to 2606:50c0:8000::153, 2606:50c0:8001::153, 2606:50c0:8002::153 and 2606:50c0:8003::153; and a `CNAME` for `www` pointing to `YOUR-USERNAME.github.io`.
-- GitHub: Settings → Pages → Custom domain → `dpcfinder.org`, then tick Enforce HTTPS once it's offered.
-- No `CNAME` file is needed, because the site deploys with a custom Actions workflow.
-
-## Run it locally
-
-The page loads its data with `fetch`, so open it through a local server, not by double-clicking `index.html`:
+## 1. Create the Turso database
 
 ```bash
-python3 -m http.server 8000
-# then open http://localhost:8000
+brew install tursodatabase/tap/turso   # if you don't have the CLI
+turso auth login
+turso db create dpcfinder
+turso db show dpcfinder --url          # → TURSO_DATABASE_URL
+turso db tokens create dpcfinder       # → TURSO_AUTH_TOKEN
 ```
 
-## Editing the listings
+Copy `.env.example` to `.env` and fill in `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` and a long random `ADMIN_PASSWORD` (for example from `openssl rand -base64 24`). Then:
 
-All practices live in `data/practices.json`. Each entry:
+```bash
+npm install
+npm run db:setup     # creates the tables and imports data/practices.json (safe to re-run after updates: it adds new tables)
+npm run dev          # http://localhost:3000
+```
 
-| Field | Meaning |
-|---|---|
-| `id` | Unique short id |
-| `name`, `city`, `addr` | Display name, area label, full address |
-| `lat`, `lng` | Map position (`null` for virtual practices) |
-| `phone`, `web` | Contact (`null` if unknown) |
-| `tiers` | Monthly prices by age: `[[minAge, maxAge, price], ...]`, or `null` if not posted |
-| `start`, `startText` | One-time fee in dollars (`null` if unknown) and its label |
-| `other`, `family` | Other fees and family pricing, as text |
-| `acc` | Accepting new patients: `true`, `false` or `null` (unknown) |
-| `mode` | `"in"` (in-person) or `"virtual"` |
-| `hours`, `doc`, `since`, `ages`, `talk`, `disc` | Hours, doctor, year opened, ages seen, how to reach the doctor, what's discounted |
-| `src`, `checked` | Where the data came from and when it was last checked (`YYYY-MM`) |
-| `status` | `"open"`, `"closed"` (hidden from results) or `"unverified"` (shown with a warning) |
-| `statusChecked`, `statusSrc`, `statusNote` | When and how the status was checked, and an optional explanation |
-| `note` | Optional extra note |
+For offline development you can use `TURSO_DATABASE_URL=file:local.db` instead.
 
-The current listings cover the Raleigh–Durham, NC area and were gathered from public practice profiles (DPC Frontier, BBB and business listings) in December 2026. They haven't been confirmed with the practices, so prices and availability may be out of date.
+## 2. Deploy to Netlify
+
+1. Push this repo to GitHub.
+2. In Netlify: **Add new site → Import an existing project**, pick the repo. Netlify detects Next.js; `netlify.toml` sets the build.
+3. **Site configuration → Environment variables**: add `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` and `ADMIN_PASSWORD`.
+4. Deploy.
+
+### Move dpcfinder.org from GitHub Pages to Netlify
+
+1. In Netlify: **Domain management → Add a domain** → `dpcfinder.org` (and `www.dpcfinder.org`).
+2. At your registrar, replace the four GitHub `A` records and four `AAAA` records for `@`:
+   - Best, if your registrar supports it: an `ALIAS`/`ANAME` (or flattened `CNAME`) for `@` pointing to `apex-loadbalancer.netlify.com`.
+   - Otherwise: one `A` record for `@` pointing to `75.2.60.5`.
+   - Change the `www` `CNAME` from `YOUR-USERNAME.github.io` to your Netlify address (`something.netlify.app`).
+   - Or switch the domain's nameservers to Netlify DNS and let Netlify manage all of it.
+3. In the GitHub repo, turn off Pages (**Settings → Pages → Source: None**) and delete `.github/workflows/pages.yml`.
+4. Netlify issues the HTTPS certificate automatically once DNS points to it.
+
+## Reviewing submissions
+
+Visitors use **Add your practice**, **I run this practice** and **Report outdated info**. Submissions are saved in the `submissions` table (emails are never shown publicly). Sign in at `/admin` with `ADMIN_PASSWORD` to see each one side by side with the current listing:
+
+- **Approve and publish** updates the listing (and places new practices on the map with the US Census geocoder).
+- **Edit before publishing** lets you fix a field (as JSON) first.
+- **Reject** with an optional reason.
+- A "They closed" report, once approved, marks the practice closed and hides it.
+
+Submissions are limited to 10 an hour per connection, and a hidden field catches most bots.
+
+## Sponsored listings (pay per click)
+
+Clinics pay to appear at the top of results, clearly marked **Sponsored**, with a star on their map pin and an optional one-line message. You set each clinic's price per click and monthly budget; you invoice them yourself.
+
+**Selling a sponsorship (in `/admin/sponsors`):**
+1. **New sponsor**: clinic name, contact, price per click, monthly budget, reach (miles) and tagline.
+2. **Link their listing** (search by name). A listing can have only one sponsor.
+3. **Create invite link** for their email and send it to them. The link works once and expires in 14 days; they choose a password and land on their dashboard. The same button sends a password-reset link later.
+
+**How placement and billing work:**
+- Up to 2 sponsored listings show at the top of a search when the searcher is within the sponsor's reach and the listing matches their filters. A sponsored listing isn't repeated in the regular results.
+- A **paid click** is someone opening the sponsored listing. Not charged: repeat clicks from the same visitor within 24 hours, known bots, and anything past the monthly budget. Once the budget is used up, the listing stops showing as sponsored until next month (it stays in regular results).
+- **Leads** (free to the clinic, shown in both dashboards): "Request info" form submissions, plus taps on Call, Website and Directions from a sponsored listing or the clinic's practice page.
+- Visitors are identified only by a hash that changes daily; no IP addresses are stored.
+- To remove charges for clicks you think are fraudulent, use **Remove charges for suspicious clicks** on the sponsor's page.
+
+**Invoicing (in `/admin/invoices`):** at the start of each month, **Create invoices for every sponsor** for the previous month, send the bills from your own tool (QuickBooks, Wave, Stripe Invoicing…), then **Mark sent** and **Mark paid**. Clinics see the same status on their Billing page.
+
+**Clinic dashboard (`/clinic`):** this month's spend against budget, paid clicks, views and click-through rate, leads and cost per lead, a 30-day chart, a patient-request inbox with status (new, contacted, closed), pause/resume, monthly budget, tagline and invoices. Only you can change the price per click and reach, or lift a suspension.
+
+Request-info leads appear in the dashboard only; there are no email alerts yet. To add them later, connect an email service (such as Resend) in `app/api/leads/route.ts`.
+
+Sponsored placements are labeled as ads, as US advertising rules (FTC) require. Keep taglines factual.
+
+## Growing the list nationwide
+
+```bash
+# Most complete: the NPPES monthly file (free, ~1 GB zip) from https://download.cms.gov/nppes/NPI_Files.html
+# ("Full Replacement Monthly NPI File"). Unzip it, then pass the folder:
+npm run discover -- --nppes ~/Downloads/NPPES_Data_Dissemination_December_2026
+
+npm run discover -- --npi-api                 # quicker: NPI Registry API, names that start with the keywords
+npm run discover -- --npi-api --states NC,MD  # some states only
+npm run discover -- --osm                     # OpenStreetMap
+npm run discover -- --npi-api --dry-run       # preview into data/candidates.json; changes nothing
+```
+
+Discovery finds practices whose names include "Direct Primary Care", "DPC", "Direct Care" and similar, in primary-care specialties, places them with the Census geocoder, and adds new ones as **basic listings** ("Details not checked yet") without duplicating existing ones. Practices it can't place go to `data/unplaced.json`. Spot-check `"confidence": "medium"` matches.
+
+Sources: NPI Registry/NPPES and the Census geocoder are public data. OpenStreetMap data is © OpenStreetMap contributors (ODbL); OSM-sourced listings keep `src: "OpenStreetMap"`. Google data is only used to check open/closed status, never stored.
+
+## Filling in prices and details (`npm run enrich`)
+
+Listings found by discovery start with only a name, address and phone. `npm run enrich` researches each one:
+
+1. Finds the practice's own website (the listing's site if known, otherwise Claude Haiku looks it up with Claude's web search, skipping directories like Yelp or Healthgrades).
+2. Reads the home page and up to 4 pricing, membership, FAQ or about pages, respecting `robots.txt`.
+3. Has Claude pull out only what the site states: monthly fee by age, joining fee, family pricing, taking new patients, hours, clinicians, ages seen, how to reach the doctor, discounts, and whether it's really direct primary care. It also checks the site belongs to that practice.
+4. Queues the result in `/admin` as a submission, with short quotes from the site and the pages it read, for you to approve. Sites that clearly aren't DPC are queued as "isn't a DPC practice" reports; approving one removes the listing.
+
+```bash
+# .env needs ANTHROPIC_API_KEY (console.anthropic.com)
+npm run enrich -- --state NC --limit 10 --dry-run   # try a few, queue nothing
+npm run enrich -- --state NC                        # one state
+npm run enrich                                      # everything still missing prices
+```
+
+It skips listings it has already researched, so you can stop and rerun. A summary of every listing (prices found, no website, not DPC, errors) goes to `data/enrich-report.csv`.
+
+In `/admin`, spot-check a few, then **Publish researched prices** publishes every automated result that found prices in one go. Ones without prices, and "not DPC" reports, stay for one-by-one review. Published listings show "Prices come from the practice's website" until the monthly status check confirms they're open.
+
+Cost: everything runs on Claude Haiku 5.5. Each listing reads about 5,000–10,000 words of website text, and listings without a website use up to 2 web searches ($10 per 1,000 searches). The run prints its token and search totals at the end.
 
 ## Keeping listings current
 
-Practices close and move, so check status regularly.
+```bash
+npm run check-status                    # needs GOOGLE_MAPS_API_KEY (Places API (New)) in .env
+npm run check-status -- --state NC
+npm run check-status -- --stale 6       # only listings not checked in 6 months
+```
 
-- **By script:** `GOOGLE_MAPS_API_KEY=your-key node scripts/check-status.mjs` looks up each practice with the Google Places API (New) and sets `status` to `open`, `closed` or `unverified`.
-- **Automatically:** add a repository secret named `GOOGLE_MAPS_API_KEY` (Settings → Secrets and variables → Actions). The `Check practices are still open` workflow then runs on the 1st of each month, commits any changes and redeploys the site. Without the secret it skips.
+The `Check practices are still open` GitHub workflow runs this monthly. Add repo secrets `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` and `GOOGLE_MAPS_API_KEY` to turn it on. It writes to the database directly, so the site updates without a redeploy.
 
-The December 2026 check found Raleigh Direct Primary Care permanently closed (now hidden), Doctor Direct moved to 5620 Six Forks Rd, and no current listing for Olical Health (shown with a warning).
+## Map
 
-## Map and lookups
-
-- Map: [OpenFreeMap](https://openfreemap.org) vector tiles (free, no API key, no usage limits) drawn with MapLibre GL through the `maplibre-gl-leaflet` plugin, recolored to the app's palette in `recolor()` in `js/app.js` (light and dark versions; edit `PALETTE` to change colors). Attribution to OpenFreeMap, OpenMapTiles and OpenStreetMap is shown on the map and in the footer. If WebGL isn't available, the map falls back to standard OpenStreetMap tiles.
-- ZIP lookup: a built-in list for Raleigh–Durham ZIPs, and [Nominatim](https://nominatim.org/) for any other US ZIP (limit about 1 request per second; fine for personal use).
-
-## Ideas for next steps
-
-- Wire "Report outdated info" to a form service or small API
-- Add more regions (Maryland next) and a script that refreshes `practices.json`
-- Let practices claim and update their own listing
-- Insurance pairing: show DPC fee plus a bronze or short-term plan as a total monthly cost
+[OpenFreeMap](https://openfreemap.org) vector tiles (free, no key) drawn with MapLibre through `@maplibre/maplibre-gl-leaflet`, recolored to the app's palette in `components/MapView.tsx` (`PALETTE`, light and dark). Attribution to OpenFreeMap, OpenMapTiles and OpenStreetMap is shown on the map. Without WebGL it falls back to standard OpenStreetMap tiles. ZIP lookups use OpenStreetMap Nominatim, cached for 30 days per ZIP.
 
 ## Disclaimer
 
