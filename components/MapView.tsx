@@ -10,7 +10,7 @@ import type { Enriched } from '@/lib/format';
 // The lower 48 fit on first load; panning is kept to the US (Alaska and Hawaii included).
 const US_FIT = L.latLngBounds([24.4, -125], [49.4, -66.9]);
 const US_LIMIT = L.latLngBounds([14, -179], [72, -50]);
-export type Point = [id: string, lat: number, lng: number, name: string, city: string];
+export type Point = [id: string, lat: number, lng: number, city: string];
 const ATTR = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 const PALETTE = {
   light: { bg: '#F5F6FA', water: '#D3E2F6', green: '#E3EEE6', bldg: '#E8EAF1', road: '#FFFFFF', casing: '#DCDFEA', major: '#FBE0EA', majorCasing: '#F2C4D4', rail: '#D2D5E2', bound: '#C3C7DA', text: '#5A6080', place: '#2A2E52', halo: '#FFFFFF' },
@@ -172,7 +172,7 @@ export default function MapView({ origin, rad, rows, sponsoredIds, points, onDot
     for (const pt of points) {
       if (pinned.has(pt[0])) continue;
       L.circleMarker([pt[1], pt[2]], { renderer: r, radius: 5, weight: 1.5, color: '#FFFFFF', fillColor: '#E0336F', fillOpacity: 0.9 })
-        .bindTooltip(`${pt[3]}${pt[4] ? ', ' + pt[4] : ''}`, { direction: 'top', offset: [0, -4] })
+        .bindTooltip(pt[3] ? `DPC practice in ${pt[3]}` : 'DPC practice', { direction: 'top', offset: [0, -4] })
         .on('click', () => cb.current.onDot(pt))
         .addTo(g);
     }

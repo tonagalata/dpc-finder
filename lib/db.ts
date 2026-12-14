@@ -1,6 +1,7 @@
 import 'server-only';
 import { createClient, type Client, type Row } from '@libsql/client';
 import type { Practice, Submission, SubmissionKind, SubmissionData, Tier } from './types';
+import { niceCity } from './places';
 
 let client: Client | undefined;
 export function db(): Client {
@@ -58,10 +59,41 @@ export async function practiceIds(): Promise<{ id: string; updated: string }[]> 
   return r.rows.map(x => ({ id: String(x.id), updated: String(x.updated_at) }));
 }
 
-/** Every open practice with a map position, kept small for the nationwide map. */
-export async function allPoints(): Promise<[id: string, lat: number, lng: number, name: string, city: string][]> {
-  const r = await db().execute(`SELECT id, lat, lng, name, city FROM practices WHERE status != 'closed' AND lat IS NOT NULL AND lng IS NOT NULL`);
-  return r.rows.map(x => [String(x.id), Number(x.lat), Number(x.lng), String(x.name), String(x.city ?? '')]);
+/** Open (or not yet verified) practices in a state, in-person and virtual, for the location pages. */
+export async function practicesInState(state: string): Promise<Practice[]> {
+  const r = await db().execute({ sql: `SELECT ${COLS} FROM practices WHERE status != 'closed' AND UPPER(state) = ? ORDER BY name`, args: [state.toUpperCase()] });
+  return r.rows.map(rowToPractice);
+}
+
+/** How many open practices each state has (in-person and virtual), for the state index and the sitemap. */
+export async function stateCounts(): Promise<{ state: string; n: number; inPerson: number }[]> {
+  const r = await db().execute(`SELECT UPPER(state) AS st, COUNT(*) AS n, SUM(mode != 'virtual') AS ip FROM practices
+    WHERE status != 'closed' AND state IS NOT NULL AND state != '' GROUP BY UPPER(state) ORDER BY st`);
+  return r.rows.map(x => ({ state: String(x.st), n: Number(x.n), inPerson: Number(x.ip ?? 0) }));
+}
+
+/** Cities with at least `min` open in-person practices: these get their own page. */
+export async function cityCounts(min: number): Promise<{ state: string; city: string; n: number }[]> {
+  const r = await db().execute({ sql: `SELECT UPPER(state) AS st, GROUP_CONCAT(TRIM(city), '|') AS city, COUNT(*) AS n FROM practices
+    WHERE status != 'closed' AND mode != 'virtual' AND state IS NOT NULL AND city IS NOT NULL AND TRIM(city) != ''
+    GROUP BY UPPER(state), LOWER(TRIM(city)) HAVING COUNT(*) >= ? ORDER BY st, city`, args: [min] });
+  return r.rows.map(x => ({ state: String(x.st), city: niceCity(String(x.city).split('|')), n: Number(x.n) }));
+}
+
+/** Open in-person practices in one city (matched case-insensitively), to know whether it has a page. */
+export async function cityPracticeCount(state: string, city: string): Promise<number> {
+  const r = await db().execute({ sql: `SELECT COUNT(*) AS n FROM practices WHERE status != 'closed' AND mode != 'virtual' AND UPPER(state) = ? AND LOWER(TRIM(city)) = ?`, args: [state.toUpperCase(), city.trim().toLowerCase()] });
+  return Number(r.rows[0]?.n ?? 0);
+}
+
+/**
+ * Every open practice as a dot for the nationwide map. Deliberately thin: no names, and positions rounded to
+ * about 100 m, so this one response isn't a copy of the directory. Details load per search or per listing.
+ */
+export async function allPoints(): Promise<[id: string, lat: number, lng: number, city: string][]> {
+  const r = await db().execute(`SELECT id, lat, lng, city FROM practices WHERE status != 'closed' AND lat IS NOT NULL AND lng IS NOT NULL`);
+  const round = (v: unknown) => Math.round(Number(v) * 1000) / 1000;
+  return r.rows.map(x => [String(x.id), round(x.lat), round(x.lng), String(x.city ?? '')]);
 }
 
 export async function stats(): Promise<{ total: number; states: number }> {

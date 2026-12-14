@@ -11,7 +11,7 @@ import { LeadDialog } from './Lead';
 import { track } from '@/lib/track';
 
 const MapView = dynamic(() => import('./MapView'), { ssr: false, loading: () => <div id="map" /> });
-type Point = [id: string, lat: number, lng: number, name: string, city: string];
+type Point = [id: string, lat: number, lng: number, city: string];
 
 const STORE = 'dpc-finder-v3';
 const DISTS = [5, 10, 25, 50, 100];
@@ -312,7 +312,7 @@ export default function Finder({ stats, initial, start = {} }: { stats: { total:
 
         <section className="mapw" aria-label="Map">
           {ready && <MapView origin={S.origin} rad={S.rad} rows={shown} sponsoredIds={sponsored.map(p => p.id)} points={points}
-            onDot={pt => { setZipText(''); set({ origin: [pt[1], pt[2]], label: pt[4] || pt[3], zip: '', st: '' }, true); setPendingDetail(pt[0]); }} selected={detail} hot={hot} fitKey={fitKey} visible={view === 'map'}
+            onDot={pt => { setZipText(''); set({ origin: [pt[1], pt[2]], label: pt[3] || "this practice", zip: '', st: '' }, true); setPendingDetail(pt[0]); }} selected={detail} hot={hot} fitKey={fitKey} visible={view === 'map'}
             onPick={id => { openDetail(id); }} onHot={setHot} />}
         </section>
       </main>

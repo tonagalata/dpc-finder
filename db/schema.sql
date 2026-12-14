@@ -230,3 +230,11 @@ CREATE TABLE IF NOT EXISTS email_attachments (
   content BLOB                         -- NULL when too large to keep
 );
 CREATE INDEX IF NOT EXISTS email_attachments_email ON email_attachments (email_id);
+
+-- Request counters for scraping protection (proxy.ts). Keys hold a bucket and a salted IP hash, never a raw IP.
+CREATE TABLE IF NOT EXISTS rate_limits (
+  key TEXT PRIMARY KEY,
+  n INTEGER NOT NULL DEFAULT 0,
+  reset_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS rate_limits_reset ON rate_limits (reset_at);

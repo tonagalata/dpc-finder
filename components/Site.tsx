@@ -44,6 +44,7 @@ export function SiteFooter() {
         </div>
         <nav aria-label="Patients"><h2>Patients</h2>
           <Link href="/find">Find a practice</Link>
+          <Link href="/direct-primary-care">Browse by state</Link>
           <Link href="/blog/what-is-direct-primary-care">What is DPC?</Link>
           <Link href="/blog/direct-primary-care-cost">What it costs</Link>
           <Link href="/blog/direct-primary-care-and-health-insurance">DPC and insurance</Link>
@@ -54,7 +55,7 @@ export function SiteFooter() {
           <Link href="/clinic/login">Sponsor sign-in</Link>
         </nav>
       </div>
-      <p className="sfoot-fine"><strong>DPC isn’t insurance.</strong> It covers primary care only, not the ER, hospital stays, surgery, specialists or most imaging. Most members pair it with an insurance plan. Prices change; confirm with the practice before you join.</p>
+      <p className="sfoot-fine"><strong>DPC isn’t insurance.</strong> It covers primary care only, not the ER, hospital stays, surgery, specialists or most imaging. Most members pair it with an insurance plan. Prices change; confirm with the practice before you join. <Link href="/terms">Terms of use</Link></p>
     </footer>
   );
 }

@@ -911,3 +911,28 @@ h1 .kind{font-size:14px;padding:5px 11px;margin-right:6px;transform:translateY(-
 .dside .brand .logo{display:none}
 .invbrand{font-size:24px}
 @media print{.wm-x{fill:#E0336F}}
+
+/* ---------- location pages: /direct-primary-care, /[state], /[state]/[city] ---------- */
+.loc .dek{max-width:68ch}
+.loc .zipsearch{margin:22px 0 8px;max-width:620px}
+.loc .kicker{margin:36px 0 14px}
+.statelist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.statelist a{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:12px;text-decoration:none;font-weight:600}
+.statelist a:hover{border-color:var(--ink3);background:var(--fog)}
+.statelist small,.chips small{color:var(--ink3);font-weight:600;font-size:13px}
+.chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.chips a{display:inline-flex;gap:6px;align-items:center;height:38px;padding:0 14px;border-radius:999px;background:var(--fog);text-decoration:none;font-weight:600;font-size:15px}
+.chips a:hover{background:var(--fog2)}
+.citygroup{margin:0 0 22px}
+.citygroup h3{font-size:17px;margin:0 0 8px}
+.citygroup h3 small{font-size:13px;font-weight:600;color:var(--ink3);margin-left:6px}
+.loclist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.loclist a{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto 1fr;align-content:start;gap:2px 12px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;text-decoration:none;height:100%}
+.loclist a:hover{border-color:var(--ink3);box-shadow:var(--shadow)}
+.pl-name{font-weight:700;grid-column:1}
+.pl-meta{grid-column:1;font-size:14px;color:var(--ink2)}
+.pl-price{grid-column:2;grid-row:1/3;align-self:center;font-weight:700;font-size:15px;white-space:nowrap}
+.pl-price.na{font-weight:500;color:var(--ink3);font-size:13px}
+.pl-acc{grid-column:1/3;justify-self:start;align-self:start;margin-top:6px;font-size:12px;font-weight:600;color:var(--teal);background:var(--teal-wash);padding:3px 8px;border-radius:999px}
+.locacts{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 4px}
+.loc .crumb a+a::before{content:none}

@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getPractice } from '@/lib/db';
+import { cityPracticeCount, getPractice } from '@/lib/db';
+import { CITY_MIN, cityPath, niceCity, stateName, statePath } from '@/lib/places';
+import { breadcrumbLd } from '@/components/Places';
 import { directionsUrl, money, notPosted, telHref, tierLabel } from '@/lib/format';
 import { Icon } from '@/components/Icon';
 import { SiteFooter, SiteHeader } from '@/components/Site';
@@ -34,7 +36,14 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function PracticePage({ params }: Params) {
   const p = await getPractice((await params).id);
   if (!p) notFound();
-  const sp = p.status !== 'closed' && !!(await sponsorOf(p.id));
+  const st = stateName(p.state);
+  const [sponsored, cityN] = await Promise.all([sponsorOf(p.id), st && p.mode !== 'virtual' && p.city ? cityPracticeCount(p.state!, p.city) : 0]);
+  const sp = p.status !== 'closed' && !!sponsored;
+  const hasCity = !!st && cityN >= CITY_MIN;
+  const crumbs: [string, string][] = [['Direct primary care', '/direct-primary-care'],
+    ...(st ? [[st, statePath(p.state!)] as [string, string]] : []),
+    ...(hasCity ? [[niceCity([p.city]), cityPath(p.state!, p.city)] as [string, string]] : []),
+    [p.name, `/practice/${p.id}`]];
   const price = priceLine(p.tiers);
   const facts = ([
     ['Hours', p.hours], ['Reach your doctor', p.talk], ['Discounted for members', p.disc], ['Doctor', p.doc],
@@ -46,15 +55,20 @@ export default async function PracticePage({ params }: Params) {
     ...(p.web ? { sameAs: [p.web] } : {}), ...(p.phone ? { telephone: p.phone } : {}),
     ...(p.mode !== 'virtual' ? { address: { '@type': 'PostalAddress', streetAddress: p.addr.split(',').slice(0, -2).join(',').trim(), addressLocality: p.addr.split(',').slice(-2, -1)[0]?.trim(), addressRegion: p.state, postalCode: p.zip, addressCountry: 'US' } } : {}),
     ...(p.lat != null ? { geo: { '@type': 'GeoCoordinates', latitude: p.lat, longitude: p.lng } } : {}),
-    medicalSpecialty: 'PrimaryCare'
+    medicalSpecialty: 'PrimaryCare',
+    ...(p.acc != null ? { isAcceptingNewPatients: p.acc } : {}),
+    ...(p.tiers?.length ? { priceRange: price ?? undefined } : {})
   };
 
   return (
     <div className="page">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([jsonLd, breadcrumbLd(crumbs)]).replace(/</g, '\\u003c') }} />
       <SiteHeader />
       <main className="pmain">
-        <p className="crumb"><Link href="/find">Find DPC near you</Link>{p.state && <> / {p.state}</>}</p>
+        <nav className="crumb" aria-label="Breadcrumb">
+          {st ? <Link href={statePath(p.state!)}>{st}</Link> : <Link href="/direct-primary-care">All states</Link>}
+          {hasCity && <Link href={cityPath(p.state!, p.city)}>{niceCity([p.city])}</Link>}
+        </nav>
         <h1>{p.name}</h1>
         <p className="where">{p.mode === 'virtual' ? 'Virtual direct primary care' : p.addr}</p>
         {p.status === 'closed' && <div className="alert"><b>This practice has closed.</b> {p.statusNote} <Link href="/find">Find another practice nearby.</Link></div>}

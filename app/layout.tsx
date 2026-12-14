@@ -12,8 +12,11 @@ export const metadata: Metadata = {
   applicationName: 'DPC Finder',
   manifest: '/site.webmanifest',
   icons: { icon: [{ url: '/favicon.ico', sizes: '48x48' }, { url: '/favicon.svg', type: 'image/svg+xml' }], apple: '/apple-touch-icon.png' },
-  openGraph: { type: 'website', siteName: 'DPC Finder', url: '/', images: [{ url: '/icon-512.png', width: 512, height: 512 }] },
-  twitter: { card: 'summary' }
+  openGraph: { type: 'website', siteName: 'DPC Finder', locale: 'en_US', images: [{ url: '/og.png', width: 1200, height: 630, alt: 'DPC Finder: find direct primary care near you, and see your price.' }] },
+  twitter: { card: 'summary_large_image', images: ['/og.png'] },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1 } },
+  formatDetection: { telephone: false },
+  category: 'health'
 };
 
 export const viewport: Viewport = { themeColor: '#171A3A', width: 'device-width', initialScale: 1, viewportFit: 'cover' };
