@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { Logo } from '@/components/Icon';
+import { Wordmark } from '@/components/Icon';
 import { isAdmin, twoStepOn } from '@/lib/auth';
 import LoginForm from './LoginForm';
 
@@ -11,7 +11,7 @@ export default async function Login() {
   return (
     <div className="page admin">
       <main className="pmain narrow">
-        <div className="brand"><Logo /><span>DPC Finder admin</span></div>
+        <div className="brand"><Wordmark suffix="admin" /></div>
         <LoginForm twoStep={twoStepOn()} />
         <p className="small where">Five wrong tries from one place pauses sign-in for 15 minutes.</p>
       </main>

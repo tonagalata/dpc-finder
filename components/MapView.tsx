@@ -64,11 +64,21 @@ export default function MapView({ origin, rad, rows, sponsoredIds, points, onDot
   const renderer = useRef<L.Canvas | null>(null);
   const lastFit = useRef(-1);
   const spRef = useRef(new Set<string>()); spRef.current = new Set(sponsoredIds);
+  // On phones the map is hidden behind the list (zero size). Leaflet can't work out a zoom for a zero-size map and
+  // fails with NaN coordinates, so a move asked for while hidden waits here until the map is shown.
+  const pending = useRef<{ b: L.LatLngBoundsExpression; o: L.FitBoundsOptions } | null>(null);
+  const fit = (map: L.Map, b: L.LatLngBoundsExpression, o: L.FitBoundsOptions & { duration?: number }) => {
+    const { x, y } = map.getSize();
+    if (!x || !y) { pending.current = { b, o: { padding: o.padding, maxZoom: o.maxZoom } }; return; }
+    pending.current = null;
+    map.flyToBounds(b, o);
+  };
 
   // Create the map once.
   useEffect(() => {
     if (!el.current || mapRef.current) return;
-    const map = L.map(el.current, { zoomControl: false, minZoom: 3, maxBounds: US_LIMIT, maxBoundsViscosity: 0.8, worldCopyJump: false }).fitBounds(US_FIT);
+    const map = L.map(el.current, { zoomControl: false, minZoom: 3, maxBounds: US_LIMIT, maxBoundsViscosity: 0.8, worldCopyJump: false });
+    if (map.getSize().x && map.getSize().y) map.fitBounds(US_FIT); else { map.setView([39.5, -98.35], 4); pending.current = { b: US_FIT, o: {} }; }
     L.control.zoom({ position: 'bottomright' }).addTo(map);
     let fallback = false;
     const raster = () => {
@@ -93,13 +103,48 @@ export default function MapView({ origin, rad, rows, sponsoredIds, points, onDot
   }, []);
 
   // Keep Leaflet's size right when the map panel is shown (phones toggle list/map).
-  useEffect(() => { if (visible) setTimeout(() => mapRef.current?.invalidateSize(), 60); }, [visible]);
+  // Then center the search circle (or make the move that waited while it was hidden).
+  // The US limit (maxBounds) is lifted meanwhile: a zoomed-out view resized from 0x0 can poke past it, and Leaflet's
+  // animated pan back inside would land after this fit and shove the circle off by half the screen.
+  const here = useRef({ origin, rad }); here.current = { origin, rad };
+  const recenter = useRef(() => {});
+  recenter.current = () => {
+    const map = mapRef.current; if (!map) return;
+    map.setMaxBounds(undefined as unknown as L.LatLngBoundsExpression);
+    map.stop();
+    map.invalidateSize({ animate: false });
+    const { x, y } = map.getSize();
+    if (x && y) {
+      const { origin: o, rad: r } = here.current, want = pending.current;
+      pending.current = null;
+      if (o) map.fitBounds(L.latLng(o).toBounds(r * 2 * 1609.34), { padding: [24, 24], maxZoom: 13, animate: false });
+      else if (want) map.fitBounds(want.b, { ...want.o, animate: false });
+    }
+    map.setMaxBounds(US_LIMIT);
+  };
+  useEffect(() => {
+    if (!visible) return;
+    const t = setTimeout(() => recenter.current(), 30);
+    return () => clearTimeout(t);
+  }, [visible]);
+  // Rotating the phone (a width change) re-centers too. Height-only changes (the browser bar sliding) don't,
+  // so the map doesn't jump while someone is panning it.
+  useEffect(() => {
+    const map = mapRef.current; if (!map) return;
+    let t = 0;
+    const onResize = (e: L.ResizeEvent) => {
+      if (e.oldSize.x === e.newSize.x || !e.newSize.x || !e.newSize.y) return;
+      clearTimeout(t); t = window.setTimeout(() => recenter.current(), 120);
+    };
+    map.on('resize', onResize);
+    return () => { map.off('resize', onResize); clearTimeout(t); };
+  }, []);
 
   // Draw origin, radius and pins.
   useEffect(() => {
     const map = mapRef.current, g = layer.current; if (!map || !g) return;
     g.clearLayers(); markers.current.clear();
-    if (!origin) { if (lastFit.current !== fitKey) { map.flyToBounds(US_FIT, { duration: 0.8 }); lastFit.current = fitKey; } return; }
+    if (!origin) { if (lastFit.current !== fitKey) { fit(map, US_FIT, { duration: 0.8 }); lastFit.current = fitKey; } return; }
     const ring = L.circle(origin, { radius: rad * 1609.34, color: '#E0336F', weight: 1.5, opacity: .55, dashArray: '2 6', fillColor: '#E0336F', fillOpacity: .035, interactive: false }).addTo(g);
     L.marker(origin, { icon: L.divIcon({ className: '', html: '<div class="you"></div>', iconSize: undefined }), interactive: false, keyboard: false }).addTo(g);
     for (const p of rows) {
@@ -113,7 +158,7 @@ export default function MapView({ origin, rad, rows, sponsoredIds, points, onDot
     if (lastFit.current !== fitKey) {
       // Zoom in from the US view so the search radius fills the map.
       map.stop();
-      map.flyToBounds(L.latLng(origin).toBounds(rad * 2 * 1609.34), { padding: [24, 24], maxZoom: 13, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1.1 });
+      fit(map, L.latLng(origin).toBounds(rad * 2 * 1609.34), { padding: [24, 24], maxZoom: 13, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1.1 });
       lastFit.current = fitKey;
     }
   }, [origin, rad, rows, fitKey]);

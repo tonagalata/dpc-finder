@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { dollars, type Lead, type MonthStats } from '@/lib/sponsors';
-import { Logo } from './Icon';
+import { Logo, Wordmark } from './Icon';
 
 /** Signed-in frame: sidebar on the left (a top bar on phones), page on the right. */
 export function Shell({ sidebar, children }: { sidebar: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="dapp">
       <aside className="dside">
-        <Link className="brand" href="/"><Logo /><span>DPC Finder</span></Link>
+        <Link className="brand" href="/" title="DPC Finder home"><Logo /><Wordmark /></Link>
         {sidebar}
       </aside>
       <main className="pmain wide">{children}</main>

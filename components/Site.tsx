@@ -1,11 +1,11 @@
 import Link from 'next/link';
-import { Icon, Logo } from './Icon';
+import { Icon, Wordmark } from './Icon';
 
 /** Header for the content pages (home, guides, practice pages). The finder has its own. */
 export function SiteHeader({ current }: { current?: 'find' | 'blog' | 'practices' }) {
   return (
     <header className="shead">
-      <Link className="brand" href="/" aria-label="DPC Finder home"><Logo /><span>DPC Finder</span></Link>
+      <Link className="brand" href="/" title="DPC Finder home"><Wordmark /></Link>
       <nav className="snav" aria-label="Main">
         <Link href="/find" aria-current={current === 'find' ? 'page' : undefined}>Find a practice</Link>
         <Link href="/blog" aria-current={current === 'blog' ? 'page' : undefined}>Guides</Link>
@@ -39,7 +39,7 @@ export function SiteFooter() {
     <footer className="sfoot">
       <div className="sfoot-in">
         <div>
-          <Link className="brand" href="/"><Logo /><span>DPC Finder</span></Link>
+          <Link className="brand" href="/"><Wordmark /></Link>
           <p>An independent directory of direct primary care practices. Listing a practice is free, and sponsored placements are always labeled.</p>
         </div>
         <nav aria-label="Patients"><h2>Patients</h2>

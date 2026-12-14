@@ -1,5 +1,5 @@
 import { inviteFor } from '@/lib/clinic';
-import { Logo } from '@/components/Icon';
+import { Wordmark } from '@/components/Icon';
 import SetPassword from './SetPassword';
 
 export const dynamic = 'force-dynamic';
@@ -11,7 +11,7 @@ export default async function Invite({ params }: { params: Promise<{ token: stri
   return (
     <div className="page admin">
       <main className="pmain narrow">
-        <div className="brand"><Logo /><span>DPC Finder for clinics</span></div>
+        <div className="brand"><Wordmark suffix="for clinics" /></div>
         {inv ? <>
           <h1 className="h2">Set up your account</h1>
           <p className="where">You’re joining <b>{inv.account}</b> as {inv.email}. Choose a password to see your sponsored listing’s clicks and patient requests.</p>

@@ -1,4 +1,4 @@
-import { Logo } from './Icon';
+import { Wordmark } from './Icon';
 import { dateLabel, isOverdue, lineCents, type InvoiceFull } from '@/lib/invoices';
 import { dollars } from '@/lib/sponsors';
 import { addressOf } from '@/lib/email';
@@ -13,7 +13,7 @@ export default function InvoiceDoc({ inv }: { inv: InvoiceFull }) {
   return (
     <article className="invdoc" aria-label={`Invoice ${inv.number}`}>
       <header className="invtop">
-        <div className="invbrand"><Logo /><b>DPC Finder</b></div>
+        <div className="invbrand"><Wordmark /></div>
         <div className="invttl"><h1>Invoice</h1><span>{inv.number}</span>
           {stamp && <p className={`invstamp s-${stamp.toLowerCase()}`}>{stamp}{inv.status === 'paid' && inv.paidAt ? ` ${dateLabel(inv.paidAt)}` : ''}</p>}</div>
       </header>

@@ -24,11 +24,27 @@ export function Icon({ name, size, className = '' }: { name: IconName; size?: 's
   return <svg className={`ic ${size || ''} ${className}`} viewBox="0 0 24 24" aria-hidden="true">{P[name]}</svg>;
 }
 
+/**
+ * The wordmark: “DP[C] Finder”, where the C is the lens from the mark. Screen readers hear “DPC Finder”.
+ * Inherits color and size from its parent's font.
+ */
+export function Wordmark({ suffix }: { suffix?: string }) {
+  return (
+    <span className="wm">
+      <span className="vh">DPC Finder{suffix ? ` ${suffix}` : ''}</span>
+      <span className="wm-t" aria-hidden="true">DP<svg className="wm-c" viewBox="0 0 48 48"><path className="wm-ring" d="M31.29 13.64A12.5 12.5 0 1 0 30.84 30.84L40.38 40.38" /><rect className="wm-x" x="20.1" y="16.8" width="3.8" height="10.4" rx=".8" /><rect className="wm-x" x="16.8" y="20.1" width="10.4" height="3.8" rx=".8" /></svg>Finder{suffix && <span className="wm-sfx">{suffix}</span>}</span>
+    </span>
+  );
+}
+
+/** The DPC Finder mark: the “C” of DPC as a magnifying glass, with a medical cross in the lens. */
 export function Logo() {
   return (
-    <svg className="logo" viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="9" />
-      <path d="M9 16h4l2-5 3 10 2-5h3" />
+    <svg className="logo" viewBox="-7 -7 64 64" aria-hidden="true">
+      <rect className="logo-t" x="-7" y="-7" width="64" height="64" rx="14.4" />
+      <path className="logo-c" d="M31.29 13.64A12.5 12.5 0 1 0 30.84 30.84L40.38 40.38" />
+      <rect className="logo-x" x="20.1" y="16.8" width="3.8" height="10.4" rx=".8" />
+      <rect className="logo-x" x="16.8" y="20.1" width="10.4" height="3.8" rx=".8" />
     </svg>
   );
 }

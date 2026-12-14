@@ -1,14 +1,14 @@
 'use client';
 import { useActionState } from 'react';
 import { clinicLogin } from '../actions';
-import { Logo } from '@/components/Icon';
+import { Wordmark } from '@/components/Icon';
 
 export default function ClinicLogin() {
   const [err, action, pending] = useActionState(clinicLogin, null);
   return (
     <div className="page admin">
       <main className="pmain narrow">
-        <div className="brand"><Logo /><span>DPC Finder for clinics</span></div>
+        <div className="brand"><Wordmark suffix="for clinics" /></div>
         <h1 className="h2">Sign in</h1>
         <form action={action} className="loginf">
           <label className="f"><span>Email</span><input name="email" type="email" autoComplete="email" autoFocus required /></label>

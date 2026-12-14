@@ -38,8 +38,9 @@ button{cursor:pointer}
 .top{display:flex;align-items:center;gap:16px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--bg);z-index:30}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:800;font-size:19px;letter-spacing:-.02em;white-space:nowrap}
 .logo{width:32px;height:32px;flex:none}
-.logo rect{fill:var(--night)}
-.logo path{fill:none;stroke:#FF5C93;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.logo .logo-t{fill:var(--night)}
+.logo .logo-c{fill:none;stroke:#fff;stroke-width:6.2;stroke-linecap:round;stroke-linejoin:round}
+.logo .logo-x{fill:#FF5C93}
 
 .search{display:flex;align-items:center;margin-inline:auto;background:var(--bg);border:1px solid var(--line);border-radius:999px;box-shadow:var(--shadow);padding:4px 4px 4px 8px;height:56px}
 .fld{display:grid;padding:0 16px;cursor:text}
@@ -226,7 +227,6 @@ button{cursor:pointer}
 @media (max-width:860px){
   :root{--top:auto}
   .top{flex-wrap:wrap;gap:10px;padding:12px 14px}
-  .brand span{display:none}
   .search{flex:1;margin:0;height:52px}
   .fld{padding:0 10px}
   .fld.zip{width:auto;flex:1}
@@ -704,7 +704,6 @@ h2 .cnt{font-size:14px;font-weight:600;color:var(--rose-ink);background:var(--ro
 .invdoc{background:#fff;color:#1b1d3a;border:1px solid var(--line);border-radius:16px;padding:44px 48px;max-width:820px;font-size:15px;line-height:1.5;position:relative}
 .invtop{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;padding-bottom:22px;border-bottom:2px solid #1b1d3a}
 .invbrand{display:flex;align-items:center;gap:10px;font-size:20px}
-.invbrand svg{width:34px;height:34px}
 .invttl{text-align:right}
 .invttl h1{font-size:30px;letter-spacing:-.02em;margin:0;line-height:1}
 .invttl span{display:block;margin-top:6px;color:#5c5f7a;font-variant-numeric:tabular-nums}
@@ -795,7 +794,8 @@ h2 .cnt{font-size:14px;font-weight:600;color:var(--rose-ink);background:var(--ro
   .dapp{grid-template-columns:1fr}
   .dside{z-index:30;height:auto;flex-direction:row;align-items:center;gap:8px;padding:8px 10px;border-right:0;border-bottom:1px solid var(--line);background:var(--bg)}
   .dside .brand{padding:0 4px}
-  .dside .brand span{display:none}
+  .dside .brand .wm{display:none}
+  .dapp .dside .brand .logo{display:block}
   .sidenav{flex-direction:row;overflow-x:auto;flex:1;scrollbar-width:none}
   .sidenav a{height:38px;padding:0 11px;white-space:nowrap;gap:8px}
   .sidenav a svg{display:none}
@@ -883,3 +883,31 @@ h1 .kind{font-size:14px;padding:5px 11px;margin-right:6px;transform:translateY(-
 .crumb a{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px 0 10px;border-radius:999px;background:var(--fog);color:var(--ink2);font-weight:600;text-decoration:none}
 .crumb a:first-child::before{content:"←";font-weight:700}
 .crumb a:hover{background:var(--fog2);color:var(--ink)}
+
+/* ---------- finder header on phones: brand + "For practices" on top, full-width search below ---------- */
+@media (max-width:860px){
+  .app .top{flex-wrap:wrap;gap:10px 12px;padding:10px 14px 12px}
+  .app .top .brand{order:1;margin-right:auto;gap:9px;font-size:20px}
+  .app .top .pro-btn{order:2;height:38px;padding:0 14px 0 11px;gap:7px;box-shadow:0 3px 10px rgba(224,51,111,.25)}
+  .app .top .pro-btn b{font-size:14px}
+  .app .top .search{order:3;flex:1 1 100%;height:54px;padding:4px 5px 4px 4px}
+  .app .top .fld.zip{flex:1;min-width:0}
+  .app .top .fld.age{width:96px;flex:none}
+  .app .top .locate{margin-right:4px}
+}
+@media (max-width:340px){
+  .app .top .pro-btn .ic{display:none}
+}
+@media (max-width:359px){ .site .brand{font-size:18px} }
+
+/* ---------- wordmark: DP[C] Finder, the C is the lens ---------- */
+.brand{font-size:21px}
+.wm{display:inline-flex;align-items:center;font-weight:800;letter-spacing:-.035em;line-height:1}
+.wm-t{display:inline-flex;align-items:center;white-space:nowrap}
+.wm-c{width:1.14em;height:1.14em;margin:0 .08em 0 -.09em;transform:translateY(.048em);flex:none}
+.wm-ring{fill:none;stroke:currentColor;stroke-width:6.2;stroke-linecap:round;stroke-linejoin:round}
+.wm-x{fill:var(--rose)}
+.wm-sfx{margin-left:.32em;font-weight:600;color:var(--ink2);letter-spacing:-.01em}
+.dside .brand .logo{display:none}
+.invbrand{font-size:24px}
+@media print{.wm-x{fill:#E0336F}}

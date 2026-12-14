@@ -3,7 +3,7 @@ import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { enrich, money, type Enriched } from '@/lib/format';
 import type { Practice } from '@/lib/types';
-import { Icon, Logo } from './Icon';
+import { Icon, Wordmark } from './Icon';
 import { Tags } from './bits';
 import Detail from './Detail';
 import { CompareDialog, PracticeDialog, SubmitDialog } from './Dialogs';
@@ -226,7 +226,7 @@ export default function Finder({ stats, initial, start = {} }: { stats: { total:
   return (
     <div className={`app${view === 'map' ? ' map' : ''}${detail ? ' sheet' : ''}`}>
       <header className="top">
-        <a className="brand" href="/" aria-label="DPC Finder home"><Logo /><span>DPC Finder</span></a>
+        <a className="brand" href="/" title="DPC Finder home"><Wordmark /></a>
         <form className="search" role="search" onSubmit={e => { e.preventDefault(); if (/^\d{5}$/.test(zipText)) lookupZip(zipText); }}>
           <label className="fld zip"><span>Near</span>
             <input value={zipText} inputMode="numeric" maxLength={5} placeholder={S.label === 'your location' ? 'Your location' : 'ZIP code'} aria-label="ZIP code"
