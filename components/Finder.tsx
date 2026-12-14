@@ -323,7 +323,7 @@ export default function Finder({ stats, initial, start = {} }: { stats: { total:
 
       {cmpItems.length > 0 && (
         <div className="tray">
-          <div className="chips">{cmpItems.map(p => <button key={p.id} className="chip" type="button" onClick={() => toggleCmp(p.id)} aria-label={`Remove ${p.name}`}>{p.name}<Icon name="x" /></button>)}</div>
+          <div className="chips">{cmpItems.map(p => <button key={p.id} className="chip" type="button" onClick={() => toggleCmp(p.id)} aria-label={`Remove ${p.name}`}><span>{p.name}</span><Icon name="x" /></button>)}</div>
           <button className="go" type="button" disabled={cmpItems.length < 2} onClick={() => setCmpOpen(true)}>{cmpItems.length < 2 ? 'Add one more' : `Compare ${cmpItems.length}`}</button>
         </div>
       )}

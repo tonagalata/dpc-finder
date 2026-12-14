@@ -31,7 +31,7 @@ export default async function StatesIndex() {
           {listed.map(s => <li key={s.state}><Link href={statePath(s.state)}><span>{STATES[s.state]}</span><small>{s.n}</small></Link></li>)}
         </ul>
         <h2 className="kicker">Cities with the most practices</h2>
-        <ul className="chips">
+        <ul className="placechips">
           {big.map(c => <li key={c.state + c.city}><Link href={cityPath(c.state, c.city)}>{c.city}, {c.state} <small>{c.n}</small></Link></li>)}
         </ul>
       </main>

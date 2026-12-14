@@ -39,7 +39,7 @@ export function CompareDialog({ open, items, age, onClose }: { open: boolean; it
     <dialog ref={ref} className="modal" aria-labelledby="cmpH" onClick={backdrop}>
       <div className="mhead"><h2 id="cmpH">Compare practices</h2><button className="iconbtn" type="button" onClick={onClose} aria-label="Close"><Icon name="x" /></button></div>
       <div className="mbody">
-        {open && <table className="ctab">
+        {open && <table className="ctab cmp" style={{ '--n': items.length } as React.CSSProperties}>
           <thead><tr><th />{items.map(p => <th key={p.id}>{p.name}<small>{p.city}</small></th>)}</tr></thead>
           <tbody>{rows.map(([label, f]) => <tr key={label}><th scope="row">{label}</th>{items.map(p => { const [v, best, big] = f(p); return <td key={p.id} className={`${big ? 'big' : ''}${best ? ' best' : ''}`}>{v}</td>; })}</tr>)}</tbody>
         </table>}

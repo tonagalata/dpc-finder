@@ -69,7 +69,7 @@ export default async function StatePage({ params }: Params) {
 
         {hubs.length > 0 && <>
           <h2 className="kicker">Cities</h2>
-          <ul className="chips">{hubs.map(c => <li key={c.city}><Link href={cityPath(d.code, c.city)}>{c.city} <small>{c.list.length}</small></Link></li>)}</ul>
+          <ul className="placechips">{hubs.map(c => <li key={c.city}><Link href={cityPath(d.code, c.city)}>{c.city} <small>{c.list.length}</small></Link></li>)}</ul>
         </>}
 
         <h2 className="kicker">Practices in {d.name}</h2>

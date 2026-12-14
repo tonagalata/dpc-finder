@@ -74,7 +74,7 @@ export default async function CityPage({ params }: Params) {
 
         {d.nearby.length > 0 && <>
           <h2 className="kicker">Other cities in {d.state}</h2>
-          <ul className="chips">{d.nearby.map(c => <li key={c.city}><Link href={cityPath(d.code, c.city)}>{c.city} <small>{c.n}</small></Link></li>)}</ul>
+          <ul className="placechips">{d.nearby.map(c => <li key={c.city}><Link href={cityPath(d.code, c.city)}>{c.city} <small>{c.n}</small></Link></li>)}</ul>
         </>}
 
         <h2 className="kicker">Search by ZIP code</h2>

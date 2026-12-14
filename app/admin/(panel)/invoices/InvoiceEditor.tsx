@@ -68,9 +68,9 @@ export default function InvoiceEditor({ inv, sponsors, cancel }: { inv: EditorIn
           <tbody>{items.map((it, n) => (
             <tr key={it.key}>
               <td><input name="item_desc" value={it.description} onChange={e => set(it.key, { description: e.target.value })} aria-label={`Line ${n + 1} description`} placeholder="Sponsored listing, December 2026" maxLength={300} /></td>
-              <td className="n"><input name="item_qty" value={it.qty} onChange={e => set(it.key, { qty: e.target.value })} inputMode="decimal" aria-label={`Line ${n + 1} quantity`} /></td>
-              <td className="n"><input name="item_unit" value={it.unit} onChange={e => set(it.key, { unit: e.target.value })} inputMode="decimal" aria-label={`Line ${n + 1} price`} placeholder="0.00" /></td>
-              <td className="n amt">{money(cents(it.qty, it.unit))}</td>
+              <td className="n" data-l="Qty"><input name="item_qty" value={it.qty} onChange={e => set(it.key, { qty: e.target.value })} inputMode="decimal" aria-label={`Line ${n + 1} quantity`} /></td>
+              <td className="n" data-l="Price ($)"><input name="item_unit" value={it.unit} onChange={e => set(it.key, { unit: e.target.value })} inputMode="decimal" aria-label={`Line ${n + 1} price`} placeholder="0.00" /></td>
+              <td className="n amt" data-l="Amount">{money(cents(it.qty, it.unit))}</td>
               <td className="arr">
                 <button type="button" className="iconbtn sm" onClick={() => move(it.key, -1)} disabled={n === 0} aria-label={`Move line ${n + 1} up`}>↑</button>
                 <button type="button" className="iconbtn sm" onClick={() => move(it.key, 1)} disabled={n === items.length - 1} aria-label={`Move line ${n + 1} down`}>↓</button>

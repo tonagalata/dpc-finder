@@ -919,10 +919,10 @@ h1 .kind{font-size:14px;padding:5px 11px;margin-right:6px;transform:translateY(-
 .statelist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
 .statelist a{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:12px;text-decoration:none;font-weight:600}
 .statelist a:hover{border-color:var(--ink3);background:var(--fog)}
-.statelist small,.chips small{color:var(--ink3);font-weight:600;font-size:13px}
-.chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
-.chips a{display:inline-flex;gap:6px;align-items:center;height:38px;padding:0 14px;border-radius:999px;background:var(--fog);text-decoration:none;font-weight:600;font-size:15px}
-.chips a:hover{background:var(--fog2)}
+.statelist small,.placechips small{color:var(--ink3);font-weight:600;font-size:13px}
+.placechips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.placechips a{display:inline-flex;gap:6px;align-items:center;height:38px;padding:0 14px;border-radius:999px;background:var(--fog);text-decoration:none;font-weight:600;font-size:15px}
+.placechips a:hover{background:var(--fog2)}
 .citygroup{margin:0 0 22px}
 .citygroup h3{font-size:17px;margin:0 0 8px}
 .citygroup h3 small{font-size:13px;font-weight:600;color:var(--ink3);margin-left:6px}
@@ -936,3 +936,96 @@ h1 .kind{font-size:14px;padding:5px 11px;margin-right:6px;transform:translateY(-
 .pl-acc{grid-column:1/3;justify-self:start;align-self:start;margin-top:6px;font-size:12px;font-weight:600;color:var(--teal);background:var(--teal-wash);padding:3px 8px;border-radius:999px}
 .locacts{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 4px}
 .loc .crumb a+a::before{content:none}
+
+/* ---------- dialogs and forms on phones ---------- */
+.tw{position:relative} /* keeps visually-hidden headers from widening the page */
+@keyframes sheetup{from{transform:translateY(48px);opacity:0}}
+@media (max-width:640px){
+  /* every dialog becomes a bottom sheet: full width, header pinned, body scrolls */
+  .modal,.modal.sub,.modal.pitch{width:100%;max-width:100%;margin:auto 0 0;max-height:94dvh;border-radius:22px 22px 0 0;animation:sheetup .22s ease-out}
+  .modal[open]{display:flex;flex-direction:column}
+  .modal .mhead{flex:none;position:static;padding:14px 14px 12px 18px;gap:12px}
+  .modal .mhead h2{font-size:19px;line-height:1.25}
+  .modal .mbody,.modal.sub .mbody,.modal.pitch .mbody{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:14px 18px calc(18px + env(safe-area-inset-bottom))}
+  .modal .mfoot{bottom:calc(-18px - env(safe-area-inset-bottom));margin:18px -18px 0;padding:12px 18px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+  .mfoot .btn{flex:1 1 0;justify-content:center}
+  .modal .lead{font-size:15px}
+  .modal .plan{padding:16px}
+  .modal .fine a{display:inline-block;padding:6px 0}
+  .grid2{gap:12px}
+
+  /* compare: one column per practice, labels above the values, no sideways scrolling */
+  .ctab.cmp{display:block;min-width:0;font-size:14px}
+  .ctab.cmp thead,.ctab.cmp tbody{display:block}
+  .ctab.cmp tr{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr));column-gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .ctab.cmp th,.ctab.cmp td{display:block;padding:0;border:0;min-width:0;overflow-wrap:anywhere}
+  .ctab.cmp thead{position:sticky;top:-14px;z-index:1;background:var(--bg);margin-top:-14px;padding-top:6px}
+  .ctab.cmp thead tr{padding:8px 0 10px;border-bottom:2px solid var(--ink)}
+  .ctab.cmp thead th:first-child{display:none}
+  .ctab.cmp thead th{font-size:15px;line-height:1.25;overflow-wrap:normal;hyphens:auto}
+  .ctab.cmp thead th small{font-size:12px}
+  .ctab.cmp tbody th{grid-column:1/-1;width:auto;margin-bottom:4px;font-size:12px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em}
+  .ctab.cmp td.big{font-size:19px}
+  .ctab.cmp td.best::after{display:block;width:fit-content;margin:4px 0 0;padding:1px 7px;font-size:11px}
+  .ctab.cmp td a{display:inline-block;padding:6px 0;margin:-6px 0}
+}
+
+/* admin + clinic forms on phones */
+@media (max-width:860px){
+  .searchrow select{font-size:16px}
+  .ctab.lines input{font-size:16px}
+}
+@media (max-width:700px){
+  /* practices list: one card per practice */
+  .ctab.prac{display:block;min-width:0}
+  .ctab.prac thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .ctab.prac tbody{display:block}
+  .ctab.prac tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px 12px;padding:14px 0;border-bottom:1px solid var(--line)}
+  .ctab.prac td{display:block;padding:0;border:0;min-width:0}
+  .ctab.prac td:nth-child(1){grid-column:1/3}
+  .ctab.prac td:nth-child(2){grid-column:3;justify-self:end}
+  .ctab.prac td:nth-child(n+3):not(:last-child){font-size:13px;color:var(--ink2);white-space:nowrap}
+  .ctab.prac td:nth-child(3) small{display:inline;margin-left:4px}
+  .ctab.prac td:nth-child(4) small{display:block;overflow:hidden;text-overflow:ellipsis}
+  .ctab.prac td:last-child{grid-column:1/-1}
+  .searchrow .f.nar{flex:1 1 calc(50% - 5px)}
+  .searchrow .btn{flex:1 1 auto}
+}
+@media (max-width:640px){
+  /* invoice lines: description on top, quantity / price / amount below */
+  .ctab.lines{display:block;min-width:0}
+  .ctab.lines thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .ctab.lines tbody,.ctab.lines tfoot{display:block}
+  .ctab.lines tbody tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px 10px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .ctab.lines td{display:block;padding:0;border:0}
+  .ctab.lines td:first-child{grid-column:1/-1;min-width:0;width:auto}
+  .ctab.lines td.n input{max-width:none}
+  .ctab.lines td[data-l]::before{content:attr(data-l);display:block;margin-bottom:4px;font-size:12px;font-weight:600;color:var(--ink3)}
+  .ctab.lines td.n{text-align:left}
+  .ctab.lines td.amt{text-align:right;align-self:start;line-height:40px;white-space:nowrap}
+  .ctab.lines td.amt::before{line-height:1.5}
+  .ctab.lines td.arr{grid-column:1/-1;display:flex;justify-content:flex-end;gap:6px}
+  .ctab.lines .iconbtn.sm{width:40px;height:40px;font-size:17px}
+  .ctab.lines tfoot tr{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0}
+  .ctab.lines tfoot th,.ctab.lines tfoot td{padding:0;border:0}
+  .ctab.lines tfoot td:empty{display:none}
+  .inved .card{padding:16px}
+  .inved .quick{gap:4px 18px;flex-wrap:wrap}
+  .inved .quick .linkbtn{padding:8px 0}
+  .inved .mfoot .btn{flex:1 1 0;justify-content:center}
+}
+
+/* compare tray + toast on phones */
+.tray .chips{flex:1 1 auto;min-width:0;flex-wrap:nowrap}
+.tray .chip{flex:none;max-width:180px}
+.tray .chip>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tray .chip .ic{flex:none}
+.tray .go{flex:none}
+.toast{max-width:calc(100vw - 32px);width:max-content;text-align:center}
+@media (max-width:640px){
+  .tray{left:12px;right:12px;transform:none;max-width:none;padding:6px 6px 6px 8px;gap:8px}
+  .tray .chip{max-width:128px;height:32px;font-size:13px;padding:0 4px 0 10px}
+  .tray .go{height:40px;padding:0 14px;font-size:14px}
+  .tray .chips{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent);padding-right:14px}
+  .app:has(.tray) .toast{bottom:144px}
+}
