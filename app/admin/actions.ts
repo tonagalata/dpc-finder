@@ -1,60 +1,119 @@
 'use server';
-import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { ADMIN_COOKIE, adminToken, isAdmin, safeEqual } from '@/lib/auth';
+import { adminSignIn, adminSignOut, logAdmin, requireAdmin, revokeAdminSession, revokeOtherAdminSessions } from '@/lib/auth';
 import { applySubmission } from '@/lib/apply';
-import { getSubmission, listSubmissions, setSubmissionStatus } from '@/lib/db';
+import { getPractice, getSubmission, setPracticeStatus, setSubmissionStatus } from '@/lib/db';
+import { queuePosition } from '@/lib/admin';
 import type { SubmissionData } from '@/lib/types';
 
+/* ---------- signing in and out ---------- */
 export async function login(_: string | null, form: FormData): Promise<string | null> {
-  const pw = process.env.ADMIN_PASSWORD;
-  if (!pw) return 'Set ADMIN_PASSWORD in your Netlify environment variables first.';
-  await new Promise(r => setTimeout(r, 400)); // slow down guessing
-  if (!safeEqual(String(form.get('password') || ''), pw)) return 'That password isn’t right.';
-  (await cookies()).set(ADMIN_COOKIE, adminToken()!, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 30 });
+  const err = await adminSignIn(String(form.get('password') || ''), String(form.get('code') || ''));
+  if (err) return err;
   redirect('/admin');
 }
 
 export async function logout() {
-  (await cookies()).delete(ADMIN_COOKIE);
+  await adminSignOut();
   redirect('/admin/login');
 }
 
-const back = (msg: string, status = 'pending') => redirect(`/admin?status=${status}&msg=${encodeURIComponent(msg)}`);
-
+/* ---------- submissions ---------- */
+const back = (msg: string, status = 'pending') => redirect(`/admin/submissions?status=${status}&msg=${encodeURIComponent(msg)}`);
 export async function approve(form: FormData) {
-  if (!(await isAdmin())) redirect('/admin/login');
+  await requireAdmin();
   const id = Number(form.get('id'));
+  const goNext = form.get('next') === '1';
   const sub = await getSubmission(id);
   if (!sub || sub.status !== 'pending') back('That submission was already handled.');
+  if (sub!.kind === 'feature') redirect(`/admin/sponsors/new?request=${id}`);
   const edited = String(form.get('data') || '').trim();
   if (edited) {
-    try { sub!.data = JSON.parse(edited) as SubmissionData; } catch { back(`#${id}: the edited details aren’t valid JSON.`); }
+    try { sub!.data = JSON.parse(edited) as SubmissionData; } catch { redirect(`/admin/submissions/${id}?msg=${encodeURIComponent('The edited details aren’t valid JSON.')}`); }
   }
   let result: string;
-  try { result = await applySubmission(sub!); } catch (e) { back(`#${id} not published: ${(e as Error).message}`); return; }
-  await setSubmissionStatus(id, 'approved', result);
+  try { result = await applySubmission(sub!, { replace: form.get('replace') === '1' }); } catch (e) { redirect(`/admin/submissions/${id}?msg=${encodeURIComponent(`Not published: ${(e as Error).message}`)}`); }
+  const q = goNext ? await queuePosition(id) : null;
+  await setSubmissionStatus(id, 'approved', result!);
+  await logAdmin('submission_approved', `#${id} ${sub!.kind} ${sub!.data.name ?? sub!.practiceId ?? ''}${edited ? ' (edited)' : ''}: ${result!}`);
   if (sub!.practiceId) revalidatePath(`/practice/${sub!.practiceId}`);
-  back(`#${id}: ${result}`);
-}
-
-/** Publishes every pending automated-research update that found prices. Reports ("not DPC") and results without prices stay for one-by-one review. */
-export async function approveResearch(form: FormData) {
-  if (!(await isAdmin())) redirect('/admin/login');
-  if (form.get('confirm') !== 'yes') back('Tick the box to confirm publishing the researched prices.');
-  const subs = (await listSubmissions('pending', 1000)).filter(s => s.data.role?.includes('research') && s.kind === 'update' && s.data.fees);
-  let ok = 0; const failed: string[] = [];
-  for (const s of subs) {
-    try { const r = await applySubmission(s); await setSubmissionStatus(s.id, 'approved', r); ok++; }
-    catch (e) { failed.push(`#${s.id} ${s.data.name}: ${(e as Error).message}`); }
-  }
-  back(`Published ${ok} researched listings.${failed.length ? ` ${failed.length} need a look: ${failed.slice(0, 3).join('; ')}` : ''}`);
+  if (q?.next) redirect(`/admin/submissions/${q.next}?msg=${encodeURIComponent(`#${id}: ${result!}`)}`);
+  back(`#${id}: ${result!}`);
 }
 
 export async function reject(form: FormData) {
-  if (!(await isAdmin())) redirect('/admin/login');
+  await requireAdmin();
   const id = Number(form.get('id'));
-  await setSubmissionStatus(id, 'rejected', String(form.get('why') || 'Rejected'));
+  const why = String(form.get('why') || '').trim().slice(0, 300) || 'Rejected';
+  const goNext = form.get('next') === '1';
+  const q = goNext ? await queuePosition(id) : null;
+  await setSubmissionStatus(id, 'rejected', why);
+  await logAdmin('submission_rejected', `#${id}: ${why}`);
+  if (q?.next) redirect(`/admin/submissions/${q.next}?msg=${encodeURIComponent(`#${id} rejected.`)}`);
   back(`#${id} rejected.`);
+}
+
+/** Publishes or rejects every ticked submission. */
+export async function bulkReview(form: FormData) {
+  await requireAdmin();
+  const op = String(form.get('op'));
+  const ids = [...new Set(form.getAll('ids').map(Number).filter(n => n > 0))].slice(0, 500);
+  const ret = String(form.get('back') || '');
+  const go = (msg: string) => redirect(`${ret.startsWith('/admin/submissions') ? ret.replace(/[?&]msg=[^&]*/, '') : '/admin/submissions'}${ret.includes('?') ? '&' : '?'}msg=${encodeURIComponent(msg)}`);
+  if (!ids.length) go('Tick at least one submission first.');
+  if (op === 'reject') {
+    const why = String(form.get('why') || '').trim().slice(0, 300) || 'Rejected';
+    let n = 0;
+    for (const id of ids) { const s = await getSubmission(id); if (s?.status === 'pending' && s.kind !== 'feature') { await setSubmissionStatus(id, 'rejected', why); n++; } }
+    await logAdmin('submissions_bulk_rejected', `${n} rejected: ${why}`);
+    go(`Rejected ${n} ${n === 1 ? 'submission' : 'submissions'}.`);
+  }
+  if (op !== 'approve') go('Pick publish or reject.');
+  let ok = 0; const failed: string[] = [];
+  for (const id of ids) {
+    const s = await getSubmission(id);
+    if (!s || s.status !== 'pending' || s.kind === 'feature') continue;
+    try { const r = await applySubmission(s); await setSubmissionStatus(id, 'approved', r); ok++; if (s.practiceId) revalidatePath(`/practice/${s.practiceId}`); }
+    catch (e) { failed.push(`#${id} ${s.data.name ?? ''}: ${(e as Error).message}`); }
+  }
+  await logAdmin('submissions_bulk_approved', `${ok} published, ${failed.length} failed`);
+  go(`Published ${ok} ${ok === 1 ? 'submission' : 'submissions'}.${failed.length ? ` ${failed.length} couldn’t be published and are still waiting: ${failed.slice(0, 3).join('; ')}` : ''}`);
+}
+
+/* ---------- practices ---------- */
+const NOTES: Record<string, string | null> = {
+  open: null,
+  closed: 'Marked closed by DPC Finder.',
+  unverified: 'Details haven’t been checked recently. Call before you go.'
+};
+export async function practiceStatus(form: FormData) {
+  await requireAdmin();
+  const id = String(form.get('id') || '');
+  const status = String(form.get('status'));
+  const ret = String(form.get('back') || '/admin/practices');
+  const to = ret.startsWith('/admin/practices') ? ret : '/admin/practices';
+  if (!['open', 'closed', 'unverified'].includes(status)) redirect(to);
+  const p = await getPractice(id);
+  if (!p) redirect(`${to}${to.includes('?') ? '&' : '?'}msg=${encodeURIComponent('That practice no longer exists.')}`);
+  await setPracticeStatus(id, status as 'open' | 'closed' | 'unverified', 'Admin review', NOTES[status]);
+  await logAdmin('practice_status', `${id} (${p!.name}): ${p!.status} → ${status}`);
+  revalidatePath(`/practice/${id}`);
+  redirect(`${to}${to.includes('?') ? '&' : '?'}msg=${encodeURIComponent(`${p!.name} is now ${status}.`)}`);
+}
+
+/* ---------- security ---------- */
+export async function revokeSession(form: FormData) {
+  const me = await requireAdmin();
+  const id = Number(form.get('id'));
+  await revokeAdminSession(id);
+  await logAdmin('session_revoked', `session ${id}`);
+  if (id === me) redirect('/admin/login');
+  redirect('/admin/security?msg=' + encodeURIComponent('Signed that session out.'));
+}
+export async function revokeOthers() {
+  await requireAdmin();
+  const n = await revokeOtherAdminSessions();
+  await logAdmin('sessions_revoked', `${n} other sessions`);
+  redirect('/admin/security?msg=' + encodeURIComponent(n ? `Signed out ${n} other ${n === 1 ? 'session' : 'sessions'}.` : 'No other sessions were signed in.'));
 }

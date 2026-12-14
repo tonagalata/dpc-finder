@@ -2,9 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { currentClinic } from '@/lib/clinic';
 import { accountPractices, dollars, monthStats } from '@/lib/sponsors';
-import { Shell } from '@/components/Dash';
-import { clinicLogout, toggleSponsorship, updateSponsorship } from '../actions';
-import { clinicNav } from '../nav';
+import { toggleSponsorship, updateSponsorship } from '@/app/clinic/actions';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Sponsorship settings', robots: { index: false } };
@@ -17,7 +15,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const [listings, s] = await Promise.all([accountPractices(account.id), monthStats(account.id)]);
 
   return (
-    <Shell who={me.user.email} nav={clinicNav()} current="/clinic/settings" signOut={clinicLogout}>
+    <>
       <h1>Sponsorship</h1>
       {msg && <p className="notice" role="status">{msg}</p>}
 
@@ -45,6 +43,6 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       </section>
 
       <section className="sec"><h2>Shown to searches within</h2><p><b>{account.reachMiles} miles</b> of your practice. Contact DPC Finder to change it.</p></section>
-    </Shell>
+    </>
   );
 }

@@ -5,14 +5,26 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['@libsql/client', 'libsql'],
   poweredByHeader: false,
   async headers() {
-    return [{
-      source: '/(.*)',
-      headers: [
-        { key: 'X-Content-Type-Options', value: 'nosniff' },
-        { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-        { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(self)' }
-      ]
-    }];
+    // Signed-in areas: never framed by another site (clickjacking), never cached, never indexed.
+    const privateArea = [
+      { key: 'X-Frame-Options', value: 'DENY' },
+      { key: 'Content-Security-Policy', value: "frame-ancestors 'none'; form-action 'self'; base-uri 'self'" },
+      { key: 'Cache-Control', value: 'no-store, max-age=0' },
+      { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+      { key: 'Referrer-Policy', value: 'no-referrer' }
+    ];
+    return [
+      {
+        source: '/(.*)',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(self)' },
+          ...(process.env.NODE_ENV === 'production' ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000' }] : [])
+        ]
+      },
+      ...['/admin', '/admin/:path*', '/clinic', '/clinic/:path*', '/invoice/:path*'].map(source => ({ source, headers: privateArea }))
+    ];
   }
 };
 

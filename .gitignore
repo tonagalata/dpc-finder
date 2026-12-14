@@ -17,3 +17,10 @@ data/unplaced.json
 NPPES_Data_Dissemination_*/
 NPPES_Data_Dissemination_*.zip
 data/enrich-report.csv
+
+# Scraper output (scripts/full-scrapper.js)
+captured/
+dpc_practices.json
+data/import-report.csv
+data/backup-practices-*.json
+scripts/full-scrapper.js

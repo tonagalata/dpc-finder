@@ -126,15 +126,107 @@ CREATE TABLE IF NOT EXISTS leads (
 );
 CREATE INDEX IF NOT EXISTS leads_account ON leads (account_id, created_at);
 
+-- An invoice is either the monthly bill for a sponsor's paid clicks (month is set) or one you write by hand.
 CREATE TABLE IF NOT EXISTS invoices (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  account_id INTEGER NOT NULL,
-  month TEXT NOT NULL,          -- 'YYYY-MM'
-  clicks INTEGER NOT NULL,
-  amount_cents INTEGER NOT NULL,
-  status TEXT NOT NULL DEFAULT 'open', -- 'open' | 'sent' | 'paid' | 'void'
+  number TEXT NOT NULL UNIQUE,         -- DPC-2026-0001
+  account_id INTEGER,                  -- the sponsor billed, if any
+  month TEXT,                          -- 'YYYY-MM' for monthly click invoices
+  bill_name TEXT NOT NULL,
+  bill_email TEXT,
+  bill_address TEXT,
+  issued_on TEXT NOT NULL,             -- YYYY-MM-DD
+  due_on TEXT NOT NULL,
+  clicks INTEGER NOT NULL DEFAULT 0,
+  amount_cents INTEGER NOT NULL DEFAULT 0, -- total of the line items
+  status TEXT NOT NULL DEFAULT 'open', -- 'open' (draft) | 'sent' | 'paid' | 'void'
+  notes TEXT,                          -- shown on the invoice
+  pay_note TEXT,                       -- how to pay, shown on the invoice
+  paid_note TEXT,                      -- admin-only: check number, transfer reference
+  token TEXT NOT NULL UNIQUE,          -- for the clinic's view link
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
   sent_at TEXT,
-  paid_at TEXT,
-  UNIQUE (account_id, month)
+  paid_at TEXT
 );
+CREATE UNIQUE INDEX IF NOT EXISTS invoices_month ON invoices (account_id, month) WHERE month IS NOT NULL;
+CREATE INDEX IF NOT EXISTS invoices_account ON invoices (account_id);
+CREATE TABLE IF NOT EXISTS invoice_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  invoice_id INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL DEFAULT 0,
+  description TEXT NOT NULL,
+  qty REAL NOT NULL DEFAULT 1,
+  unit_cents INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS invoice_items_invoice ON invoice_items (invoice_id, position);
+
+-- ---------- Admin security ----------
+-- Admin sign-in sessions. Only a hash of the cookie token is stored.
+CREATE TABLE IF NOT EXISTS admin_sessions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  token_hash TEXT NOT NULL UNIQUE,
+  ip TEXT,
+  ua TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  last_seen TEXT NOT NULL DEFAULT (datetime('now')),
+  expires TEXT NOT NULL
+);
+-- Sign-ins (successful, failed, blocked) and every change made in the admin dashboard.
+CREATE TABLE IF NOT EXISTS admin_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  action TEXT NOT NULL,
+  detail TEXT,
+  ip TEXT,
+  ua TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS admin_log_time ON admin_log (created_at);
+CREATE INDEX IF NOT EXISTS admin_log_ip ON admin_log (action, ip, created_at);
+
+-- ---------- Email ----------
+-- One conversation per thread. Mail sent to any @dpcfinder.org address arrives through the inbound webhook.
+CREATE TABLE IF NOT EXISTS email_threads (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  subject TEXT NOT NULL,
+  mailbox TEXT NOT NULL,               -- 'hello' | 'billing' | another local part
+  contact TEXT,                        -- the other party's address
+  contact_name TEXT,
+  account_id INTEGER,
+  invoice_id INTEGER,
+  folder TEXT NOT NULL DEFAULT 'inbox', -- 'inbox' | 'archive' | 'spam'
+  unread INTEGER NOT NULL DEFAULT 0,
+  last_at TEXT NOT NULL DEFAULT (datetime('now')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS email_threads_folder ON email_threads (folder, last_at);
+CREATE TABLE IF NOT EXISTS emails (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  thread_id INTEGER NOT NULL REFERENCES email_threads(id) ON DELETE CASCADE,
+  direction TEXT NOT NULL,             -- 'in' | 'out'
+  from_addr TEXT NOT NULL,
+  from_name TEXT,
+  to_addr TEXT NOT NULL,
+  cc TEXT,
+  subject TEXT NOT NULL,
+  text_body TEXT,
+  html_body TEXT,
+  message_id TEXT,
+  in_reply_to TEXT,
+  status TEXT NOT NULL,                -- 'received' | 'sent' | 'failed'
+  error TEXT,
+  invoice_id INTEGER,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS emails_thread ON emails (thread_id, id);
+CREATE INDEX IF NOT EXISTS emails_message ON emails (message_id);
+CREATE INDEX IF NOT EXISTS emails_invoice ON emails (invoice_id);
+CREATE TABLE IF NOT EXISTS email_attachments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email_id INTEGER NOT NULL REFERENCES emails(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  type TEXT,
+  size INTEGER NOT NULL,
+  content BLOB                         -- NULL when too large to keep
+);
+CREATE INDEX IF NOT EXISTS email_attachments_email ON email_attachments (email_id);

@@ -36,7 +36,7 @@ export type Practice = {
   sponsor?: { tagline: string | null; reach: number } | null;
 };
 
-export type SubmissionKind = 'add' | 'update' | 'report';
+export type SubmissionKind = 'add' | 'update' | 'report' | 'feature';
 
 export type SubmissionData = Partial<Record<
   'name' | 'street' | 'city' | 'state' | 'zip' | 'phone' | 'website' | 'fees' | 'joining_fee' |

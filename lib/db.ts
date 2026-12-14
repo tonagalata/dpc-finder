@@ -34,12 +34,16 @@ export function rowToPractice(r: Row): Practice {
 
 const COLS = 'id,name,city,state,zip,addr,lat,lng,phone,web,tiers,start,start_text,other,family,acc,mode,hours,doc,since,ages,talk,disc,note,src,checked,listing,status,status_checked,status_src,status_note';
 
-/** Practices within roughly `miles` of a point (bounding box), plus virtual practices. Exact distance is computed by the caller. */
-export async function practicesNear(lat: number, lng: number, miles: number): Promise<Practice[]> {
+/**
+ * Practices within roughly `miles` of a point (bounding box), plus virtual practices licensed in `state`
+ * (all virtual practices when the state is unknown). Exact distance is computed by the caller.
+ */
+export async function practicesNear(lat: number, lng: number, miles: number, state: string | null): Promise<Practice[]> {
   const dLat = miles / 69, dLng = miles / (69 * Math.max(0.2, Math.cos(lat * Math.PI / 180)));
   const r = await db().execute({
-    sql: `SELECT ${COLS} FROM practices WHERE (lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?) OR (mode = 'virtual') LIMIT 2000`,
-    args: [lat - dLat, lat + dLat, lng - dLng, lng + dLng]
+    sql: `SELECT ${COLS} FROM practices WHERE (mode != 'virtual' AND lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?)
+          OR (mode = 'virtual' AND (? IS NULL OR state IS NULL OR UPPER(state) = ?)) LIMIT 2000`,
+    args: [lat - dLat, lat + dLat, lng - dLng, lng + dLng, state, state]
   });
   return r.rows.map(rowToPractice);
 }
@@ -65,6 +69,21 @@ export async function stats(): Promise<{ total: number; states: number }> {
   return { total: Number(r.rows[0]?.total ?? 0), states: Number(r.rows[0]?.states ?? 0) };
 }
 
+/** What practices that post prices charge someone of `age` each month: quartiles plus $10 buckets from $20 to $200. */
+export async function priceSnapshot(age: number): Promise<{ n: number; p25: number; median: number; p75: number; bins: [from: number, count: number][] }> {
+  const r = await db().execute({
+    sql: `SELECT MIN(CAST(json_extract(t.value, '$[2]') AS REAL)) AS fee FROM practices, json_each(practices.tiers) AS t
+          WHERE status != 'closed' AND tiers IS NOT NULL AND json_extract(t.value, '$[0]') <= ? AND json_extract(t.value, '$[1]') >= ?
+          GROUP BY practices.id`,
+    args: [age, age]
+  });
+  const fees = r.rows.map(x => Number(x.fee)).filter(f => f > 0).sort((a, b) => a - b);
+  const q = (f: number) => fees[Math.floor((fees.length - 1) * f)] ?? 0;
+  const bins: [number, number][] = [];
+  for (let v = 20; v < 200; v += 10) bins.push([v, fees.filter(f => f >= v && (v === 190 ? true : f < v + 10)).length]);
+  return { n: fees.length, p25: q(0.25), median: q(0.5), p75: q(0.75), bins };
+}
+
 export async function savePractice(p: Practice): Promise<void> {
   await db().execute({
     sql: `INSERT INTO practices (${COLS}) VALUES (${COLS.split(',').map(() => '?').join(',')})
@@ -72,6 +91,13 @@ export async function savePractice(p: Practice): Promise<void> {
     args: [p.id, p.name, p.city, p.state, p.zip, p.addr, p.lat, p.lng, p.phone, p.web, p.tiers ? JSON.stringify(p.tiers) : null,
       p.start, p.startText, p.other, p.family, p.acc == null ? null : p.acc ? 1 : 0, p.mode, p.hours, p.doc, p.since, p.ages,
       p.talk, p.disc, p.note, p.src, p.checked, p.listing, p.status, p.statusChecked, p.statusSrc, p.statusNote]
+  });
+}
+
+export async function setPracticeStatus(id: string, status: Practice['status'], src: string, note: string | null): Promise<void> {
+  await db().execute({
+    sql: `UPDATE practices SET status = ?, status_checked = ?, status_src = ?, status_note = ?, updated_at = datetime('now') WHERE id = ?`,
+    args: [status, new Date().toISOString().slice(0, 7), src, note, id]
   });
 }
 

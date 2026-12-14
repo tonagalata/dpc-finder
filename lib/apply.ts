@@ -2,6 +2,9 @@ import 'server-only';
 import type { Practice, Submission, Tier } from './types';
 import { getPractice, savePractice, db } from './db';
 
+/** Values that mean "we don't know". */
+export const EMPTY = /^(not (stated|posted|listed|available|found|shown|mentioned|specified)( on (the )?(site|website))?|unknown|unclear|n\/?a|none (stated|listed|found)|-+|\?)\.?$/i;
+
 const month = () => new Date().toISOString().slice(0, 7);
 const zip5 = (z?: string | null) => String(z || '').replace(/\D/g, '').slice(0, 5);
 
@@ -46,24 +49,56 @@ async function freeId(base: string) {
 }
 
 /** Applies an approved submission. Returns a one-line result, or throws with a message for the reviewer. */
-export async function applySubmission(sub: Submission): Promise<string> {
-  const raw = sub.data;
-  const existing = sub.practiceId ? await getPractice(sub.practiceId) : null;
+export async function applySubmission(sub: Submission, opts: ApplyOptions = {}): Promise<string> {
+  return (await applyWithId(sub, opts)).result;
+}
 
+export type ApplyOptions = {
+  /** Let automated research replace details a listing already has. Off by default: research only fills gaps. */
+  replace?: boolean;
+};
+
+const blank = (v: unknown) => v == null || v === '' || v === 'Not posted';
+/** For an existing listing, the submission fields that already have a value (so research leaves them alone). */
+export function filledFields(p: Practice): Set<string> {
+  const has = new Set<string>(['name', 'care_type']);
+  if (p.lat != null || p.mode === 'virtual') for (const k of ['street', 'city', 'state', 'zip']) has.add(k);
+  const map: Record<string, unknown> = { phone: p.phone, website: p.web, fees: p.tiers, joining_fee: p.start, accepting: p.acc, hours: p.hours, family: p.family, doctor: p.doc, talk: p.talk, disc: p.disc, ages: p.ages, other: p.other };
+  for (const [k, v] of Object.entries(map)) if (!blank(v)) has.add(k);
+  return has;
+}
+const DETAIL_KEYS = ['name', 'care_type', 'street', 'city', 'state', 'zip', 'phone', 'website', 'fees', 'joining_fee', 'accepting', 'hours', 'family', 'doctor', 'talk', 'disc', 'ages', 'other'];
+
+/** Same as applySubmission, and also returns the id of the listing it added or changed. */
+export async function applyWithId(sub: Submission, opts: ApplyOptions = {}): Promise<{ result: string; id: string | null }> {
+  // Research often answers "Not stated" for things a site doesn't say. Those mean "no information", so they never overwrite a listing.
+  const raw = Object.fromEntries(Object.entries(sub.data).filter(([, v]) => typeof v !== 'string' || !EMPTY.test(v.trim()))) as Submission['data'];
+  const existing = sub.practiceId ? await getPractice(sub.practiceId) : null;
+  // Automated research only fills what a listing is missing, unless the reviewer chose to take its values.
+  if (sub.kind === 'update' && existing && /research/i.test(raw.role || '') && !opts.replace) {
+    const has = filledFields(existing);
+    for (const k of DETAIL_KEYS) if (has.has(k)) delete (raw as Record<string, unknown>)[k];
+    if (!DETAIL_KEYS.some(k => (raw as Record<string, unknown>)[k])) return { result: `Nothing new for ${existing.name}: it already has everything the research found.`, id: existing.id };
+  }
+
+  if (sub.kind === 'feature') {
+    return { result: 'Featured-listing request noted. Set up the account under Sponsors.', id: null };
+  }
   if (sub.kind === 'report') {
     if (!existing) throw new Error('The listing this report is about no longer exists.');
     if (/isn.t a DPC|not a DPC/i.test(raw.reason || '')) {
       await savePractice({ ...existing, status: 'closed', statusChecked: month(), statusSrc: 'Review', statusNote: 'Not a direct primary care practice.' });
-      return `Removed ${existing.name} from the directory (not DPC).`;
+      return { result: `Removed ${existing.name} from the directory (not DPC).`, id: existing.id };
     }
     if (/closed/i.test(raw.reason || '')) {
       await savePractice({ ...existing, status: 'closed', statusChecked: month(), statusSrc: 'Report, reviewed', statusNote: 'Reported closed.' });
-      return `Marked ${existing.name} as closed.`;
+      return { result: `Marked ${existing.name} as closed.`, id: existing.id };
     }
-    return 'Report reviewed. Edit the listing with an update if details need changing.';
+    return { result: 'Report reviewed. Edit the listing with an update if details need changing.', id: existing.id };
   }
 
-  const virtual = /virtual/i.test(raw.care_type || '');
+  // No care type given means "same as now".
+  const virtual = raw.care_type ? /virtual/i.test(raw.care_type) : existing?.mode === 'virtual';
   const state = raw.state ? raw.state.trim().toUpperCase().slice(0, 2) : existing?.state ?? null;
   const zip = raw.zip ? zip5(raw.zip) : existing?.zip ?? null;
   const p: Practice = existing ? { ...existing } : {
@@ -109,7 +144,9 @@ export async function applySubmission(sub: Submission): Promise<string> {
   if (raw.details && !/research/i.test(raw.role || '')) p.note = raw.details.slice(0, 600);
   if (p.tiers) p.listing = 'full';
   const research = /research/i.test(raw.role || '');
-  p.src = research ? `${raw.website ? new URL(raw.website).hostname.replace(/^www\./, '') : 'practice website'} (researched by DPC Finder)`
+  const site = (sub.data.website ? (() => { try { return new URL(/^https?:/i.test(sub.data.website!) ? sub.data.website! : 'https://' + sub.data.website).hostname.replace(/^www\./, ''); } catch { return 'practice website'; } })() : 'practice website');
+  p.src = research && existing && !opts.replace ? (existing.src.includes(site) ? existing.src : `${existing.src}; gaps filled from ${site}`)
+    : research ? `${site} (researched by DPC Finder)`
     : existing ? `${existing.src.replace(/; updated by submission$/, '')}; updated by submission` : 'Practice submission';
   p.checked = month();
   // Researched listings keep their open/closed status from the status check; practice submissions confirm it.
@@ -118,5 +155,5 @@ export async function applySubmission(sub: Submission): Promise<string> {
   if (!existing) p.id = await freeId(slug(p.name, zip));
 
   await savePractice(p);
-  return `${existing ? 'Updated' : 'Added'} ${p.name}.`;
+  return { result: `${existing ? 'Updated' : 'Added'} ${p.name}.`, id: p.id };
 }

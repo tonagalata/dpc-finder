@@ -2,9 +2,8 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { currentClinic } from '@/lib/clinic';
 import { accountPractices, dailySeries, listLeads, monthStats } from '@/lib/sponsors';
-import { DailyChart, Kpis, LeadsTable, Shell } from '@/components/Dash';
-import { clinicLogout, leadStatus } from './actions';
-import { clinicNav } from './nav';
+import { DailyChart, Kpis, LeadsTable } from '@/components/Dash';
+import { leadStatus } from '@/app/clinic/actions';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Your sponsorship', robots: { index: false } };
@@ -19,7 +18,7 @@ export default async function ClinicHome({ searchParams }: { searchParams: Promi
   const used = account.budgetCents ? s.spendCents / account.budgetCents : 0;
 
   return (
-    <Shell who={me.user.email} nav={clinicNav(newLeads)} current="/clinic" signOut={clinicLogout}>
+    <>
       <div className="dtop"><h1>{account.name}</h1>
         <span className={`st ${account.status}`}>{account.status === 'active' ? (used >= 1 ? 'Budget reached' : 'Live') : account.status === 'paused' ? 'Paused' : 'On hold'}</span></div>
       {welcome && <p className="notice" role="status">You’re all set. This is where you’ll see clicks and patient requests from DPC Finder.</p>}
@@ -40,6 +39,6 @@ export default async function ClinicHome({ searchParams }: { searchParams: Promi
           <li>Calls, website visits, directions and requests are counted as leads, at no extra charge.</li>
           <li>You’re invoiced monthly for paid clicks, never more than your monthly budget.</li>
         </ul></section>
-    </Shell>
+    </>
   );
 }

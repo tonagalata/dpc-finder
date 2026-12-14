@@ -1,19 +1,24 @@
 import Link from 'next/link';
 import { dollars } from '@/lib/sponsors';
-import { invoiceStatus } from './actions';
+import { changedSinceSent, isOverdue, STATUS_LABEL, type Invoice } from '@/lib/invoices';
 
-export default function InvoiceTable({ invoices, back, showAccount }: { invoices: { id: number; accountName: string; accountId: number; month: string; clicks: number; amountCents: number; status: string; sentAt: string | null; paidAt: string | null }[]; back: string; showAccount?: boolean }) {
-  const NEXT: Record<string, [string, string][]> = { open: [['sent', 'Mark sent'], ['void', 'Void']], sent: [['paid', 'Mark paid'], ['open', 'Back to open']], paid: [['sent', 'Undo paid']], void: [['open', 'Reopen']] };
+export default function InvoiceTable({ invoices, showAccount }: { invoices: Invoice[]; showAccount?: boolean }) {
   return (
-    <div className="tw"><table className="ctab">
-      <thead><tr>{showAccount && <th>Clinic</th>}<th>Month</th><th>Paid clicks</th><th>Amount</th><th>Status</th><th /></tr></thead>
-      <tbody>{invoices.map(i => (
-        <tr key={i.id}>{showAccount && <td><Link href={`/admin/sponsors/${i.accountId}`}>{i.accountName}</Link></td>}
-          <td>{i.month}</td><td>{i.clicks}</td><td><b>{dollars(i.amountCents)}</b></td>
-          <td><span className={`st inv-${i.status}`}>{i.status}</span>{i.paidAt ? <small>paid {i.paidAt.slice(0, 10)}</small> : i.sentAt ? <small>sent {i.sentAt.slice(0, 10)}</small> : null}</td>
-          <td><div className="row">{NEXT[i.status].map(([st, label]) => (
-            <form key={st} action={invoiceStatus}><input type="hidden" name="invoice_id" value={i.id} /><input type="hidden" name="status" value={st} /><input type="hidden" name="back" value={back} /><button className="btn" type="submit">{label}</button></form>))}</div></td>
-        </tr>))}</tbody>
+    <div className="tw"><table className="ctab invt">
+      <thead><tr><th>Invoice</th>{showAccount && <th>Bill to</th>}<th>Issued</th><th>Due</th><th className="n">Amount</th><th>Status</th></tr></thead>
+      <tbody>{invoices.map(i => {
+        const late = isOverdue(i);
+        return (
+          <tr key={i.id}>
+            <td><Link href={`/admin/invoices/${i.id}`}><b>{i.number}</b></Link>{i.month && <small>Clicks, {i.month}</small>}</td>
+            {showAccount && <td>{i.billName}{i.accountId && i.accountName && i.accountName !== i.billName ? <small>{i.accountName}</small> : null}</td>}
+            <td>{i.issuedOn}</td>
+            <td className={late ? 'warnt' : ''}>{i.dueOn}</td>
+            <td className="n"><b>{dollars(i.amountCents)}</b></td>
+            <td><span className={`st inv-${late ? 'late' : i.status}`}>{late ? 'Overdue' : STATUS_LABEL[i.status]}</span>
+              {i.status === 'paid' && i.paidAt ? <small>{i.paidAt.slice(0, 10)}</small> : changedSinceSent(i) && i.status === 'sent' ? <small className="warnt">Edited since sent</small> : null}</td>
+          </tr>);
+      })}</tbody>
     </table></div>
   );
 }

@@ -87,6 +87,8 @@ export default function MapView({ origin, rad, rows, sponsoredIds, points, onDot
     dots.current = L.layerGroup().addTo(map);
     layer.current = L.layerGroup().addTo(map);
     mapRef.current = map;
+    // A new map starts on the US view, so the next draw must zoom again (React can remount in development).
+    lastFit.current = -1;
     return () => { map.remove(); mapRef.current = null; };
   }, []);
 
@@ -109,9 +111,9 @@ export default function MapView({ origin, rad, rows, sponsoredIds, points, onDot
       markers.current.set(p.id, { m, p });
     }
     if (lastFit.current !== fitKey) {
-      const pts = rows.filter(p => p.lat != null && p.lng != null).map(p => [p.lat!, p.lng!] as [number, number]);
-      // Zoom in from the US view to the searched area.
-      map.flyToBounds(pts.length ? L.latLngBounds([origin, ...pts]) : ring.getBounds(), { padding: [60, 60], maxZoom: 13, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1.1 });
+      // Zoom in from the US view so the search radius fills the map.
+      map.stop();
+      map.flyToBounds(L.latLng(origin).toBounds(rad * 2 * 1609.34), { padding: [24, 24], maxZoom: 13, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1.1 });
       lastFit.current = fitKey;
     }
   }, [origin, rad, rows, fitKey]);

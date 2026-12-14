@@ -49,7 +49,7 @@ export function CompareDialog({ open, items, age, onClose }: { open: boolean; it
 }
 
 /* ---------- add / update / report ---------- */
-type Kind = 'add' | 'update' | 'report';
+type Kind = 'add' | 'update' | 'report' | 'feature';
 const ACC: Record<string, string> = { true: 'Yes', false: 'No', null: 'Not sure' };
 
 function F({ id, label, value, req, wide, area, rows, ph, hint, options, type, im, ac }: {
@@ -78,7 +78,9 @@ export function SubmitDialog({ kind, practice, onClose }: { kind: Kind | null; p
     e.preventDefault();
     const data = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
     if (kind !== 'report' && !data.name) return setErr('Add the practice name.');
-    if (kind !== 'report' && data.care_type === 'In person' && (!data.street || !data.city || !data.state || !/^\d{5}/.test(data.zip || ''))) {
+    if (kind === 'feature' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.contact || '')) return setErr('Add your email so we can reach you.');
+    if (kind === 'feature' && (!data.street || !data.city || !data.state || !/^\d{5}/.test(data.zip || ''))) return setErr('Add the practice’s street address, city, state and ZIP so patients nearby see it.');
+    if ((kind === 'add' || kind === 'update') && data.care_type === 'In person' && (!data.street || !data.city || !data.state || !/^\d{5}/.test(data.zip || ''))) {
       return setErr('Add the full street address, city, state and ZIP so we can put the practice on the map.');
     }
     setState('sending'); setErr('');
@@ -90,14 +92,14 @@ export function SubmitDialog({ kind, practice, onClose }: { kind: Kind | null; p
     } catch (e) { setState('form'); setErr((e as Error).message); }
   }
 
-  const title = kind === 'add' ? 'Add your practice' : kind === 'update' ? 'Update this listing' : 'Report outdated info';
+  const title = kind === 'add' ? 'Add your practice' : kind === 'update' ? 'Update this listing' : kind === 'feature' ? 'Get featured' : 'Report outdated info';
   return (
     <dialog ref={ref} className="modal sub" aria-labelledby="subH" onClick={backdrop}>
       <div className="mhead"><h2 id="subH">{title}</h2><button className="iconbtn" type="button" onClick={onClose} aria-label="Close"><Icon name="x" /></button></div>
       <div className="mbody">
         {open && state === 'done' ? (
-          <div className="done"><Icon name="check" /><h3>{kind === 'report' ? 'Report sent. Thank you.' : 'Submitted for review'}</h3>
-            <p>A person reviews every submission, usually within a few days.</p>
+          <div className="done"><Icon name="check" /><h3>{kind === 'report' ? 'Report sent. Thank you.' : kind === 'feature' ? 'Thanks. We’ll be in touch.' : 'Submitted for review'}</h3>
+            <p>{kind === 'feature' ? 'We’ll email you within two business days to set up your featured listing.' : 'A person reviews every submission, usually within a few days.'}</p>
             <div className="mfoot"><button className="btn dark" type="button" onClick={onClose}>Done</button></div></div>
         ) : open && (
           <form onSubmit={submit} noValidate key={`${kind}-${practice?.id}`}>
@@ -108,6 +110,19 @@ export function SubmitDialog({ kind, practice, onClose }: { kind: Kind | null; p
                 <F id="reason" label="What’s wrong?" wide options={['The price changed', 'They’re not taking new patients', 'They moved', 'They closed', 'The phone or website is wrong', 'It isn’t a DPC practice', 'Something else']} />
                 <F id="details" label="Details" area ph="For example: the adult fee is now $79 a month." />
                 <F id="contact" label="Your email (not published)" type="email" ac="email" wide />
+              </div>
+            </> : kind === 'feature' ? <>
+              <p className="lead">Featured practices appear at the top of results for patients searching nearby, marked “Sponsored”. You set a monthly budget, pay only when a patient clicks, and can pause anytime.</p>
+              <div className="grid2">
+                <F id="name" label="Practice name" value={practice?.name} req wide ac="organization" />
+                <F id="street" label="Street address and suite" req wide ac="address-line1" />
+                <F id="city" label="City" req ac="address-level2" />
+                <div className="pair"><F id="state" label="State" req ph="NC" ac="address-level1" /><F id="zip" label="ZIP" req im="numeric" ac="postal-code" /></div>
+                <F id="website" label="Website" type="url" ph="https://" ac="url" wide />
+                <F id="doctor" label="Your name" wide ac="name" />
+                <F id="contact" label="Email" req type="email" ac="email" />
+                <F id="phone" label="Phone" type="tel" ac="tel" />
+                <F id="details" label="Anything we should know?" area ph="For example: we just opened and have 200 open spots." />
               </div>
             </> : <>
               <p className="lead">{kind === 'add' ? 'Listing is free. Add as much as you can; prices and new-patient status help patients most.' : <>Update the details for <b>{p?.name}</b>. Change anything that’s wrong or missing.</>} A person reviews every submission before it goes live.</p>
@@ -133,10 +148,47 @@ export function SubmitDialog({ kind, practice, onClose }: { kind: Kind | null; p
             {err && <p className="err" role="alert">{err}</p>}
             <div className="mfoot">
               <button className="btn" type="button" onClick={onClose}>Cancel</button>
-              <button className="btn primary" type="submit" disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : kind === 'report' ? 'Send report' : 'Submit for review'}</button>
+              <button className="btn primary" type="submit" disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : kind === 'report' ? 'Send report' : kind === 'feature' ? 'Request a call back' : 'Submit for review'}</button>
             </div>
           </form>
         )}
+      </div>
+    </dialog>
+  );
+}
+
+/* ---------- pitch to practices ---------- */
+export function PracticeDialog({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (kind: 'add' | 'feature') => void }) {
+  const { ref, backdrop } = useModal(open, onClose);
+  return (
+    <dialog ref={ref} className="modal pitch" aria-labelledby="pitchH" onClick={backdrop}>
+      <div className="mhead"><h2 id="pitchH">Get found by patients looking for DPC</h2><button className="iconbtn" type="button" onClick={onClose} aria-label="Close"><Icon name="x" /></button></div>
+      <div className="mbody">
+        <p className="lead">People come here ready to join a direct primary care practice. They search by ZIP code, compare monthly prices, and call or message the practices they like.</p>
+        <div className="plans">
+          <section className="plan">
+            <h3>Free listing</h3>
+            <p className="cost">$0</p>
+            <ul>
+              <li><Icon name="check" size="sm" />Show up on the map and in local searches</li>
+              <li><Icon name="check" size="sm" />Post your prices so patients can compare</li>
+              <li><Icon name="check" size="sm" />Tell patients you’re taking new members</li>
+            </ul>
+            <button className="btn" type="button" onClick={() => onPick('add')}>Add or claim your listing</button>
+          </section>
+          <section className="plan hot">
+            <h3>Featured</h3>
+            <p className="cost">Pay per click</p>
+            <ul>
+              <li><Icon name="check" size="sm" />Top of results for searches near you</li>
+              <li><Icon name="check" size="sm" />Your own tagline and patient messages</li>
+              <li><Icon name="check" size="sm" />Monthly report of views, clicks and calls</li>
+              <li><Icon name="check" size="sm" />Set your budget, pause anytime</li>
+            </ul>
+            <button className="btn primary" type="button" onClick={() => onPick('feature')}>Get featured</button>
+          </section>
+        </div>
+        <p className="fine">Already featured? <a href="/clinic/login">Sign in to your dashboard</a>.</p>
       </div>
     </dialog>
   );

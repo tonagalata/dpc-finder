@@ -12,7 +12,6 @@ export type Account = {
 };
 export type MonthStats = { impressions: number; clicks: number; spendCents: number; calls: number; websites: number; directions: number; leads: number };
 export type Lead = { id: number; practiceId: string; practiceName: string | null; name: string; email: string | null; phone: string | null; message: string | null; status: 'new' | 'contacted' | 'closed'; createdAt: string };
-export type Invoice = { id: number; accountId: number; month: string; clicks: number; amountCents: number; status: 'open' | 'sent' | 'paid' | 'void'; createdAt: string; sentAt: string | null; paidAt: string | null };
 
 export const monthStart = (d = new Date()) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-01 00:00:00`;
 export const thisMonth = () => new Date().toISOString().slice(0, 7);
@@ -202,27 +201,40 @@ export async function dailySeries(accountId: number, days = 30) {
   return out;
 }
 
-/* ---------- invoices ---------- */
-const rowToInvoice = (x: Record<string, unknown>): Invoice => ({ id: Number(x.id), accountId: Number(x.account_id), month: String(x.month), clicks: Number(x.clicks), amountCents: Number(x.amount_cents), status: String(x.status) as Invoice['status'], createdAt: String(x.created_at), sentAt: (x.sent_at as string) ?? null, paidAt: (x.paid_at as string) ?? null });
-export async function listInvoices(accountId?: number): Promise<(Invoice & { accountName: string })[]> {
-  const r = await db().execute({ sql: `SELECT i.*, a.name AS account_name FROM invoices i JOIN accounts a ON a.id = i.account_id ${accountId ? 'WHERE i.account_id = ?' : ''} ORDER BY i.month DESC, a.name`, args: accountId ? [accountId] : [] });
-  return r.rows.map(x => ({ ...rowToInvoice(x), accountName: String(x.account_name) }));
-}
-/** Creates (or refreshes, if still open) the invoice for a finished month from its billable clicks. */
-export async function createInvoice(accountId: number, month: string): Promise<string> {
-  const s = await monthStats(accountId, month);
-  const ex = await db().execute({ sql: `SELECT status FROM invoices WHERE account_id = ? AND month = ?`, args: [accountId, month] });
-  if (ex.rows[0] && ex.rows[0].status !== 'open') return `The ${month} invoice is already ${ex.rows[0].status}.`;
-  await db().execute({ sql: `INSERT INTO invoices (account_id, month, clicks, amount_cents) VALUES (?, ?, ?, ?)
-      ON CONFLICT(account_id, month) DO UPDATE SET clicks = excluded.clicks, amount_cents = excluded.amount_cents`, args: [accountId, month, s.clicks, s.spendCents] });
-  return `Invoice for ${month}: ${s.clicks} clicks, ${dollars(s.spendCents)}.`;
-}
-export async function setInvoiceStatus(id: number, status: Invoice['status']) {
-  const col = status === 'sent' ? ', sent_at = datetime(\'now\')' : status === 'paid' ? ', paid_at = datetime(\'now\')' : '';
-  await db().execute({ sql: `UPDATE invoices SET status = ?${col} WHERE id = ?`, args: [status, id] });
-}
 /** Removes the charge for clicks you decide not to bill (e.g. suspected click fraud) in a date range. */
 export async function voidClicks(accountId: number, from: string, to: string) {
   const r = await db().execute({ sql: `UPDATE events SET billable = 0, cost_cents = 0 WHERE account_id = ? AND type = 'click' AND billable = 1 AND created_at >= ? AND created_at < ?`, args: [accountId, from, to] });
   return r.rowsAffected;
+}
+
+/* ---------- requests to be featured ---------- */
+export type ListingMatch = { id: string; name: string; addr: string; status: string; sponsor: string | null };
+const STOP = /\b(the|and|of|at|llc|pllc|pc|inc|md|do|dpc|direct|primary|care|family|medicine|medical|clinic|health|practice|center|wellness)\b/g;
+
+/** Listings that look like the practice named in a request: same phone, or a similar name in the same state or ZIP. */
+export async function matchListings(d: { name?: string; state?: string; zip?: string; phone?: string; city?: string }): Promise<ListingMatch[]> {
+  const phone = String(d.phone || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+  const words = String(d.name || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(STOP, ' ').split(/\s+/).filter(w => w.length > 2).slice(0, 3);
+  const state = String(d.state || '').trim().toUpperCase().slice(0, 2);
+  const zip = String(d.zip || '').replace(/\D/g, '').slice(0, 5);
+  const ors: string[] = []; const args: (string | number)[] = [];
+  if (phone.length === 10) { ors.push(`replace(replace(replace(replace(p.phone,'-',''),' ',''),'(',''),')','') = ?`); args.push(phone); }
+  if (words.length) {
+    ors.push(`(${words.map(() => 'lower(p.name) LIKE ?').join(' AND ')}${state || zip ? ' AND (p.state = ? OR p.zip = ?)' : ''})`);
+    args.push(...words.map(w => `%${w}%`)); if (state || zip) args.push(state, zip);
+  }
+  if (!ors.length) return [];
+  const r = await db().execute({ sql: `SELECT p.id, p.name, p.addr, p.status,
+      (SELECT a.name FROM account_practices ap JOIN accounts a ON a.id = ap.account_id WHERE ap.practice_id = p.id) AS sponsor
+    FROM practices p WHERE ${ors.join(' OR ')} ORDER BY p.status = 'closed', p.name LIMIT 5`, args });
+  return r.rows.map(x => ({ id: String(x.id), name: String(x.name), addr: String(x.addr ?? ''), status: String(x.status), sponsor: (x.sponsor as string) ?? null }));
+}
+
+export async function pendingFeatureRequests() {
+  const r = await db().execute(`SELECT * FROM submissions WHERE kind = 'feature' AND status = 'pending' ORDER BY created_at ASC LIMIT 100`);
+  return r.rows.map(x => {
+    let data: Record<string, string> = {};
+    try { data = JSON.parse(String(x.data)); } catch { /* keep empty */ }
+    return { id: Number(x.id), practiceId: (x.practice_id as string) ?? null, data, contact: (x.contact as string) ?? null, createdAt: String(x.created_at) };
+  });
 }

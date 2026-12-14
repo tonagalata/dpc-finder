@@ -15,6 +15,7 @@ const P: Record<string, React.ReactNode> = {
   clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
   user: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
   flag: <path d="M5 21V4h11l-2 4 2 4H5" />,
+  megaphone: <><path d="M3 10v4h3l8 4V6L6 10H3z" /><path d="M6 14l1.5 5h2.5l-1-4.2M17.5 9.5a3.5 3.5 0 0 1 0 5M20 7a7 7 0 0 1 0 10" /></>,
   share: <><path d="M12 3v12M7 8l5-5 5 5" /><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></>
 };
 export type IconName = keyof typeof P;

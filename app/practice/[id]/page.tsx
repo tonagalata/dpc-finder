@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getPractice } from '@/lib/db';
 import { directionsUrl, money, notPosted, telHref, tierLabel } from '@/lib/format';
-import { Icon, Logo } from '@/components/Icon';
+import { Icon } from '@/components/Icon';
+import { SiteFooter, SiteHeader } from '@/components/Site';
 import { LeadButton, TrackedLink } from '@/components/Lead';
 import { sponsorOf } from '@/lib/sponsors';
 
@@ -51,12 +52,12 @@ export default async function PracticePage({ params }: Params) {
   return (
     <div className="page">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
-      <header className="ptop"><Link className="brand" href="/"><Logo /><span>DPC Finder</span></Link></header>
+      <SiteHeader />
       <main className="pmain">
-        <p className="crumb"><Link href="/">Find DPC near you</Link>{p.state && <> / {p.state}</>}</p>
+        <p className="crumb"><Link href="/find">Find DPC near you</Link>{p.state && <> / {p.state}</>}</p>
         <h1>{p.name}</h1>
         <p className="where">{p.mode === 'virtual' ? 'Virtual direct primary care' : p.addr}</p>
-        {p.status === 'closed' && <div className="alert"><b>This practice has closed.</b> {p.statusNote} <Link href="/">Find another practice nearby.</Link></div>}
+        {p.status === 'closed' && <div className="alert"><b>This practice has closed.</b> {p.statusNote} <Link href="/find">Find another practice nearby.</Link></div>}
         {p.status === 'unverified' && <div className="alert"><b>{p.listing === 'basic' ? 'New listing.' : 'Check it’s still open.'}</b> {p.listing === 'basic' ? 'We found this practice in public records and haven’t checked its prices or details yet. Call to confirm it offers direct primary care.' : p.statusNote}</div>}
         <div className="hero">
           {price ? <div className="big"><b>{price.split(' ')[0]}</b><span>{price.split(' ').slice(1).join(' ')}</span></div>
@@ -68,15 +69,17 @@ export default async function PracticePage({ params }: Params) {
           {sp && <LeadButton practice={{ id: p.id, name: p.name }} />}
           {p.web && <TrackedLink practiceId={p.id} type="website" sponsored={sp} className="btn" href={p.web} target="_blank" rel="noopener"><Icon name="web" />Website</TrackedLink>}
           {p.lat != null && <TrackedLink practiceId={p.id} type="directions" sponsored={sp} className="btn" href={directionsUrl(p)} target="_blank" rel="noopener"><Icon name="dir" />Directions</TrackedLink>}
-          <Link className="btn dark" href={`/?p=${p.id}`}><Icon name="map" />See it on the map with your price</Link>
+          <Link className="btn dark" href={`/find?p=${p.id}`}><Icon name="map" />See it on the map with your price</Link>
         </div>
         {p.tiers && <section className="sec"><h2>Monthly fee by age</h2><div className="tiers">{p.tiers.map(t => <div key={t.join()} className="tier"><span>{tierLabel(t)}</span><span>${t[2]}/mo</span></div>)}</div></section>}
         {facts.length > 0 && <section className="sec"><h2>Good to know</h2><dl className="facts2">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>}
         {p.note && <section className="sec"><h2>From the practice</h2><p>{p.note}</p></section>}
         <section className="sec"><h2>What direct primary care covers</h2>
           <p>A DPC membership covers primary care from your own doctor for a flat monthly fee, with no insurance billing. It doesn’t cover the ER, hospital stays, surgery, specialists or imaging, and it doesn’t count as health insurance, so most members pair it with an insurance plan.</p></section>
-        <p className="src">Details from {p.src}{p.checked ? `, checked ${p.checked}` : ''}.{p.status === 'open' && p.statusChecked ? ` Confirmed open ${p.statusChecked}.` : ''} Run this practice? <Link href={`/?p=${p.id}`}>Update the listing</Link>.</p>
+        <p className="more-guides">New to direct primary care? Read <Link href="/blog/what-is-direct-primary-care">what DPC covers</Link> and <Link href="/blog/direct-primary-care-cost">what it costs by age</Link>.</p>
+        <p className="src">Details from {p.src}{p.checked ? `, checked ${p.checked}` : ''}.{p.status === 'open' && p.statusChecked ? ` Confirmed open ${p.statusChecked}.` : ''} Run this practice? <Link href={`/find?p=${p.id}`}>Update the listing</Link>.</p>
       </main>
+      <SiteFooter />
     </div>
   );
 }

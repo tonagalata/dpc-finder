@@ -2,18 +2,31 @@ import Link from 'next/link';
 import { dollars, type Lead, type MonthStats } from '@/lib/sponsors';
 import { Logo } from './Icon';
 
-export function Shell({ who, nav, current, signOut, children }: {
-  who: string; nav: [href: string, label: string, badge?: number][]; current: string;
-  signOut: () => Promise<void>; children: React.ReactNode;
-}) {
+/** Signed-in frame: sidebar on the left (a top bar on phones), page on the right. */
+export function Shell({ sidebar, children }: { sidebar: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="page dash">
-      <header className="ptop">
+    <div className="dapp">
+      <aside className="dside">
         <Link className="brand" href="/"><Logo /><span>DPC Finder</span></Link>
-        <nav className="dnav" aria-label="Sections">{nav.map(([h, l, b]) => <Link key={h} href={h} aria-current={h === current ? 'page' : undefined}>{l}{b ? <span className="badge">{b}</span> : null}</Link>)}</nav>
-        <div className="who"><span>{who}</span><form action={signOut}><button className="btn" type="submit">Sign out</button></form></div>
-      </header>
+        {sidebar}
+      </aside>
       <main className="pmain wide">{children}</main>
+    </div>
+  );
+}
+
+export function SidebarSkeleton() {
+  return <div className="sideskel" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <i key={i} />)}</div>;
+}
+
+/** Placeholder shown while a dashboard page loads. */
+export function PageSkeleton({ rows = 8, kpis = 4 }: { rows?: number; kpis?: number }) {
+  return (
+    <div className="skelpage" aria-busy="true" aria-label="Loading">
+      <i className="sk sk-h1" />
+      {kpis > 0 && <div className="sk-kpis">{Array.from({ length: kpis }, (_, i) => <i key={i} className="sk sk-kpi" />)}</div>}
+      <i className="sk sk-bar" />
+      <div className="sk-rows">{Array.from({ length: rows }, (_, i) => <i key={i} className="sk sk-row" style={{ opacity: 1 - i * 0.08 }} />)}</div>
     </div>
   );
 }

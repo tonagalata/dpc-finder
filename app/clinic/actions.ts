@@ -2,12 +2,18 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { acceptInvite, currentClinic, passwordProblem, signIn, signOut } from '@/lib/clinic';
+import { clinicSignInBlocked, logAdmin } from '@/lib/auth';
 import { setLeadStatus, updateAccountSelf } from '@/lib/sponsors';
 
 export async function clinicLogin(_: string | null, f: FormData): Promise<string | null> {
-  await new Promise(r => setTimeout(r, 300));
-  const err = await signIn(String(f.get('email') || ''), String(f.get('password') || ''));
-  if (err) return err;
+  await new Promise(r => setTimeout(r, 250 + Math.random() * 250));
+  const email = String(f.get('email') || '').trim().toLowerCase().slice(0, 200);
+  if (await clinicSignInBlocked(email)) {
+    await logAdmin('clinic_login_blocked', email);
+    return 'Too many attempts. Try again in 15 minutes, or ask DPC Finder for a new invite link.';
+  }
+  const err = await signIn(email, String(f.get('password') || ''));
+  if (err) { await logAdmin('clinic_login_failed', email); return err; }
   redirect('/clinic');
 }
 

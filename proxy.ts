@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { createHmac, timingSafeEqual } from 'node:crypto';
 
-// Sends signed-out visitors to the right sign-in page. Each page and action also checks the session itself.
+// Sends signed-out visitors to the right sign-in page. This only checks that a session cookie is present;
+// every admin and clinic page and server action verifies the session against the database itself.
+const ADMIN_COOKIE = process.env.NODE_ENV === 'production' ? '__Host-dpc_admin' : 'dpc_admin';
+
 export function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
 
@@ -12,11 +14,7 @@ export function proxy(req: NextRequest) {
   }
 
   if (path === '/admin/login') return NextResponse.next();
-  const pw = process.env.ADMIN_PASSWORD;
-  const want = pw ? createHmac('sha256', pw).update('dpc-finder-admin-v1').digest('hex') : null;
-  const got = req.cookies.get('dpc_admin')?.value;
-  const ok = !!want && !!got && got.length === want.length && timingSafeEqual(Buffer.from(got), Buffer.from(want));
-  if (!ok) return NextResponse.redirect(new URL('/admin/login', req.url));
+  if (!req.cookies.get(ADMIN_COOKIE)?.value) return NextResponse.redirect(new URL('/admin/login', req.url));
   return NextResponse.next();
 }
 

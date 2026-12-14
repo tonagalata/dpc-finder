@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 // Shared helpers for the data scripts (Node 18+, no dependencies).
 import { readFile } from 'node:fs/promises';
 import { createClient } from '@libsql/client';
@@ -48,7 +49,31 @@ export async function savePractices(list) {
 }
 export async function setupSchema() {
   const sql = await readFile(new URL('../db/schema.sql', import.meta.url), 'utf8');
+  // Invoices gained numbers, line items and bill-to details. Move the old table aside and copy it over.
+  const cols = (await db().execute('PRAGMA table_info(invoices)')).rows.map(r => String(r.name));
+  const migrate = cols.length > 0 && !cols.includes('number');
+  if (migrate) await db().execute('ALTER TABLE invoices RENAME TO invoices_old');
   await db().executeMultiple(sql);
+  if (migrate) {
+    const old = (await db().execute(`SELECT i.*, a.name AS a_name, a.contact_email AS a_email, a.cpc_cents AS a_cpc
+      FROM invoices_old i LEFT JOIN accounts a ON a.id = i.account_id ORDER BY i.id`)).rows;
+    const seq = {};
+    for (const r of old) {
+      const issued = String(r.created_at).slice(0, 10), year = issued.slice(0, 4);
+      seq[year] = (seq[year] || 0) + 1;
+      const number = `DPC-${year}-${String(seq[year]).padStart(4, '0')}`;
+      const due = new Date(Date.parse(issued + 'T00:00:00Z') + 15 * 864e5).toISOString().slice(0, 10);
+      const token = randomBytes(24).toString('base64url');
+      const ins = await db().execute({ sql: `INSERT INTO invoices (id, number, account_id, month, bill_name, bill_email, issued_on, due_on, clicks, amount_cents, status, token, created_at, updated_at, sent_at, paid_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [r.id, number, r.account_id, r.month, r.a_name ?? 'Sponsor', r.a_email ?? null, issued, due, r.clicks, r.amount_cents, r.status, token, r.created_at, r.created_at, r.sent_at, r.paid_at] });
+      const label = new Date(String(r.month) + '-01T00:00:00Z').toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+      await db().execute({ sql: `INSERT INTO invoice_items (invoice_id, position, description, qty, unit_cents) VALUES (?, 0, ?, 1, ?)`,
+        args: [Number(ins.lastInsertRowid ?? r.id), `Sponsored listing, ${label}: ${r.clicks} paid ${Number(r.clicks) === 1 ? 'click' : 'clicks'}`, r.amount_cents] });
+    }
+    await db().execute('DROP TABLE invoices_old');
+    console.log(`Moved ${old.length} invoices to the new format.`);
+  }
 }
 
 export const norm = s => String(s || '').toLowerCase().replace(/&/g, 'and').replace(/\b(pllc|llc|pc|pa|inc|md|do|ltd|corp|corporation|the)\b/g, '').replace(/[^a-z0-9]/g, '');

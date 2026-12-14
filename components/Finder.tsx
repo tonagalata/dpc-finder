@@ -6,7 +6,7 @@ import type { Practice } from '@/lib/types';
 import { Icon, Logo } from './Icon';
 import { Tags } from './bits';
 import Detail from './Detail';
-import { CompareDialog, SubmitDialog } from './Dialogs';
+import { CompareDialog, PracticeDialog, SubmitDialog } from './Dialogs';
 import { LeadDialog } from './Lead';
 import { track } from '@/lib/track';
 
@@ -20,12 +20,14 @@ type Sort = keyof typeof SORTS;
 type Mode = 'all' | 'in' | 'virtual';
 type Settings = {
   zip: string; age: number; rad: number; max: number; mode: Mode; acc: boolean; unk: boolean; sort: Sort;
-  origin: [number, number] | null; label: string; cmp: string[];
+  origin: [number, number] | null; label: string; st: string; cmp: string[];
 };
-const DEFAULTS: Settings = { zip: '', age: 40, rad: 25, max: 100, mode: 'all', acc: false, unk: true, sort: 'dist', origin: null, label: '', cmp: [] };
+const DEFAULTS: Settings = { zip: '', age: 40, rad: 25, max: 100, mode: 'all', acc: false, unk: true, sort: 'dist', origin: null, label: '', st: '', cmp: [] };
 const NOUN: Record<Mode, [string, string]> = { all: ['practice', 'practices'], in: ['in-person practice', 'in-person practices'], virtual: ['virtual practice', 'virtual practices'] };
 
-export default function Finder({ stats, initial }: { stats: { total: number; states: number }; initial: Practice | null }) {
+type Start = { zip?: string; age?: number; practices?: boolean };
+
+export default function Finder({ stats, initial, start = {} }: { stats: { total: number; states: number }; initial: Practice | null; start?: Start }) {
   const [S, setS] = useState<Settings>(DEFAULTS);
   const [ready, setReady] = useState(false);
   const [data, setData] = useState<Practice[] | null>(null);
@@ -34,7 +36,8 @@ export default function Finder({ stats, initial }: { stats: { total: number; sta
   const [hot, setHot] = useState<string | null>(null);
   const [pop, setPop] = useState<{ kind: 'dist' | 'price' | 'sort'; x: number; y: number } | null>(null);
   const [cmpOpen, setCmpOpen] = useState(false);
-  const [submit, setSubmit] = useState<{ kind: 'add' | 'update' | 'report'; p: Practice | null } | null>(null);
+  const [submit, setSubmit] = useState<{ kind: 'add' | 'update' | 'report' | 'feature'; p: Practice | null } | null>(null);
+  const [pitch, setPitch] = useState(false);
   const [toast, setToast] = useState('');
   const [view, setView] = useState<'list' | 'map'>('list');
   const [fitKey, setFitKey] = useState(0);
@@ -49,16 +52,21 @@ export default function Finder({ stats, initial }: { stats: { total: number; sta
   const set = useCallback((patch: Partial<Settings>, refit = false) => { setS(s => ({ ...s, ...patch })); if (refit) setFitKey(k => k + 1); }, []);
   const say = useCallback((m: string) => { setToast(m); setTimeout(() => setToast(t => (t === m ? '' : t)), 2800); }, []);
 
-  // Restore saved settings, or start at a practice from a shared link (/?p=id).
+  // Restore saved settings, or start at a practice from a shared link (/find?p=id),
+  // or at a ZIP code and age from the home page search (/find?zip=…&age=…).
   useEffect(() => {
     let saved: Partial<Settings> = {};
     try { saved = JSON.parse(localStorage.getItem(STORE) || '{}'); } catch { /* private mode */ }
     const next = { ...DEFAULTS, ...saved };
-    if (initial?.lat != null && initial.lng != null) { next.origin = [initial.lat, initial.lng]; next.label = initial.city; next.zip = initial.zip || ''; }
+    if (start.age != null) next.age = start.age;
+    if (initial?.lat != null && initial.lng != null) { next.origin = [initial.lat, initial.lng]; next.label = initial.city; next.zip = initial.zip || ''; next.st = initial.state || ''; }
     setS(next); setZipText(next.label === 'your location' || !next.zip ? '' : next.zip);
     if (initial) { cache.current.set(initial.id, initial); setDetail(initial.id); }
+    else if (start.zip) { setZipText(start.zip); lookupZip(start.zip); }
+    if (start.practices) setPitch(true);
     setReady(true); setFitKey(k => k + 1);
-  }, [initial]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial, start.zip, start.age, start.practices]);
   useEffect(() => { if (ready) try { localStorage.setItem(STORE, JSON.stringify(S)); } catch { /* ignore */ } }, [S, ready]);
 
   // All practice locations for the nationwide map.
@@ -77,7 +85,7 @@ export default function Finder({ stats, initial }: { stats: { total: number; sta
     if (!S.origin) { setData(null); return; }
     const ctl = new AbortController();
     setLoading(true);
-    fetch(`/api/practices?lat=${S.origin[0]}&lng=${S.origin[1]}&rad=100`, { signal: ctl.signal })
+    fetch(`/api/practices?lat=${S.origin[0]}&lng=${S.origin[1]}&rad=100${S.st ? `&st=${S.st}` : ''}`, { signal: ctl.signal })
       .then(r => r.json())
       .then(j => { const list: Practice[] = j.practices || []; list.forEach(p => cache.current.set(p.id, p)); setData(list); })
       .catch(e => { if ((e as Error).name !== 'AbortError') say('Couldn’t load practices. Check your connection.'); })
@@ -86,9 +94,9 @@ export default function Finder({ stats, initial }: { stats: { total: number; sta
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [originKey]);
 
-  const { rows, sponsored, hidden, closedN } = useMemo(() => {
-    if (!S.origin || !data) return { rows: [] as Enriched[], sponsored: [] as Enriched[], hidden: 0, closedN: 0 };
-    let hidden = 0, closedN = 0;
+  const { rows, sponsored, hidden, closedN, unconf } = useMemo(() => {
+    if (!S.origin || !data) return { rows: [] as Enriched[], sponsored: [] as Enriched[], hidden: 0, closedN: 0, unconf: 0 };
+    let hidden = 0, closedN = 0, unconf = 0;
     const all = data.map(p => enrich(p, S.age, S.origin));
     // Up to two sponsored listings: within the sponsor's reach and matching the visitor's filters.
     const sponsored = all.filter(p => p.sponsor && p.status !== 'closed' && p.f !== 'na' && (p.d == null || p.d <= p.sponsor.reach) &&
@@ -100,14 +108,17 @@ export default function Finder({ stats, initial }: { stats: { total: number; sta
       if (p.d != null && p.d > S.rad) return false;
       if (p.status === 'closed') { closedN++; return false; }
       if (S.mode !== 'all' && p.mode !== S.mode) return false;
-      if (S.acc && p.acc !== true) return false;
       if (p.f === 'na') { hidden++; return false; }
       if (p.f == null ? !S.unk : p.f > S.max) return false;
+      // Most listings haven't told us whether they're taking patients; count those so the filter can say what it hid.
+      if (S.acc && p.acc !== true) { if (p.acc == null) unconf++; return false; }
       return true;
     });
     const k = (p: Enriched) => S.sort === 'price' ? (typeof p.f === 'number' ? p.f : 1e4) : S.sort === 'year' ? (p.yr ?? 1e6) : (p.d ?? 999);
-    rows.sort((a, b) => k(a) - k(b) || ((a.d ?? 999) - (b.d ?? 999)));
-    return { rows, sponsored, hidden, closedN };
+    // Practices that post a price come before "Call for price" ones; within each group, the chosen order applies.
+    const unpriced = (p: Enriched) => (typeof p.f === 'number' ? 0 : 1);
+    rows.sort((a, b) => unpriced(a) - unpriced(b) || k(a) - k(b) || ((a.d ?? 999) - (b.d ?? 999)));
+    return { rows, sponsored, hidden, closedN, unconf };
   }, [data, S.origin, S.age, S.rad, S.mode, S.acc, S.unk, S.max, S.sort]);
 
   const shown = useMemo(() => [...sponsored, ...rows], [sponsored, rows]);
@@ -128,6 +139,14 @@ export default function Finder({ stats, initial }: { stats: { total: number; sta
   const cmpItems = useMemo(() => S.cmp.map(id => cache.current.get(id)).filter((p): p is Practice => !!p).map(p => enrich(p, S.age, S.origin)), [S.cmp, S.age, S.origin, data]);
 
   /* ---------- actions ---------- */
+  // "Clear" resets the filters and the searched place (ZIP code or location), back to the start screen.
+  const FILTERS = ['rad', 'max', 'mode', 'acc', 'unk', 'sort'] as const;
+  const filtered = FILTERS.some(k => S[k] !== DEFAULTS[k]) || !!S.origin || !!zipText;
+  const clearFilters = () => {
+    set({ rad: DEFAULTS.rad, max: DEFAULTS.max, mode: DEFAULTS.mode, acc: DEFAULTS.acc, unk: DEFAULTS.unk, sort: DEFAULTS.sort,
+      origin: null, label: '', zip: '', st: '' }, true);
+    setZipText(''); setDetail(null); setPendingDetail(null); setPop(null);
+  };
   const toggleCmp = (id: string) => setS(s => {
     if (s.cmp.includes(id)) return { ...s, cmp: s.cmp.filter(x => x !== id) };
     if (s.cmp.length >= 3) { say('You can compare up to 3. Remove one first.'); return s; }
@@ -143,14 +162,14 @@ export default function Finder({ stats, initial }: { stats: { total: number; sta
     try {
       const r = await fetch(`/api/zip/${zip}`); const j = await r.json();
       if (!r.ok) throw new Error(j.error);
-      set({ zip, origin: [j.lat, j.lng], label: zip }, true); setDetail(null);
+      set({ zip, origin: [j.lat, j.lng], label: zip, st: j.state || '' }, true); setDetail(null);
     } catch (e) { say((e as Error).message || `We couldn’t find ZIP ${zip}.`); }
   }
   function locate() {
     if (!navigator.geolocation) return say('Your browser can’t share your location. Enter a ZIP code instead.');
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
-      pos => { setLocating(false); setZipText(''); set({ origin: [pos.coords.latitude, pos.coords.longitude], label: 'your location', zip: '' }, true); setDetail(null); },
+      pos => { setLocating(false); setZipText(''); set({ origin: [pos.coords.latitude, pos.coords.longitude], label: 'your location', zip: '', st: '' }, true); setDetail(null); },
       () => { setLocating(false); say('Location is off. Enter a ZIP code instead.'); },
       { timeout: 10000 }
     );
@@ -181,7 +200,28 @@ export default function Finder({ stats, initial }: { stats: { total: number; sta
     return bins;
   }, [data, S.origin, S.age, S.rad]);
   const top = Math.max(1, ...priceBins.map(b => b[1]));
+  const item = (p: Enriched, sp: boolean) => {
+    const num = typeof p.f === 'number', on = S.cmp.includes(p.id);
+    return (
+      <li key={p.id} className={`item${p.id === hot ? ' hot' : ''}${sp ? ' sponsored' : ''}`} tabIndex={0} aria-label={sp ? `Sponsored: ${p.name}` : p.name}
+        onClick={e => { if (!(e.target as Element).closest('button')) openDetail(p.id); }}
+        onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); openDetail(p.id); } }}
+        onMouseEnter={() => setHot(p.id)}>
+        <div><h2>{p.name}</h2>{sp && p.sponsor?.tagline && <p className="tagline">{p.sponsor.tagline}</p>}<div className="where">{p.city}, {p.d == null ? 'virtual' : `${p.d.toFixed(1)} mi away`}</div></div>
+        <div className={`price${num ? '' : ' call'}`}>{num ? <><b>${p.f}</b><span>per month</span></> : <b>Call for price</b>}</div>
+        <Tags p={p} />
+        <div className="line2">
+          {p.start != null && <span>Joining fee <b>{p.start ? money(p.start) : 'none'}</b></span>}
+          {p.yr != null && <span>First year <b>{money(p.yr)}{p.start == null ? '+' : ''}</b></span>}
+        </div>
+        <button className="cmpbox" type="button" aria-pressed={on} onClick={() => toggleCmp(p.id)}><Icon name={on ? 'check' : 'plus'} size="sm" />{on ? 'Comparing' : 'Compare'}</button>
+      </li>
+    );
+  };
   const n = rows.length + sponsored.length;
+  const nVirtual = [...sponsored, ...rows].filter(p => p.d == null).length, nNear = n - nVirtual;
+  const where = nVirtual && S.mode !== 'virtual' ? ` ${nNear} within ${S.rad} miles, ${nVirtual} virtual${S.st ? ` (licensed in ${S.st})` : ''}.` : S.mode === 'virtual' ? '' : ` Within ${S.rad} miles.`;
+  const showUnconf = <button className="linkbtn" type="button" onClick={() => set({ acc: false })}>Show them</button>;
 
   return (
     <div className={`app${view === 'map' ? ' map' : ''}${detail ? ' sheet' : ''}`}>
@@ -199,7 +239,7 @@ export default function Finder({ stats, initial }: { stats: { total: number; sta
           </label>
         </form>
         {S.cmp.length >= 2 && <button className="tray-btn" type="button" onClick={() => setCmpOpen(true)}>{S.cmp.length} to compare</button>}
-        <button className="add-btn" type="button" onClick={() => setSubmit({ kind: 'add', p: null })}><Icon name="plus" /><span>Add your practice</span></button>
+        <button className="pro-btn" type="button" onClick={() => setPitch(true)}><Icon name="megaphone" /><span><b>For practices</b><small>Get found by new patients</small></span></button>
       </header>
 
       <nav className="pills" aria-label="Filters">
@@ -211,6 +251,7 @@ export default function Finder({ stats, initial }: { stats: { total: number; sta
         </div>
         <button className="pill tog" type="button" aria-pressed={S.unk} onClick={() => set({ unk: !S.unk })}>Show unpriced</button>
         <button className="pill" type="button" data-pop aria-expanded={pop?.kind === 'sort'} onClick={e => openPop('sort', e)}>{SORTS[S.sort]}<Icon name="down" size="sm" /></button>
+        {filtered && <button className="pill clear" type="button" onClick={clearFilters}><Icon name="x" size="sm" />Clear</button>}
       </nav>
 
       {pop && (
@@ -232,7 +273,8 @@ export default function Finder({ stats, initial }: { stats: { total: number; sta
           <div className="sum">
             <h1>{!S.origin ? 'Find direct primary care near you' : n ? `${n} ${NOUN[S.mode][n === 1 ? 0 : 1]} near ${S.label}` : loading ? `Searching near ${S.label}…` : `No matches near ${S.label}`}</h1>
             <p>{!S.origin || !n ? 'One flat monthly fee for your doctor, no insurance billing.' + (!S.origin ? ' Enter your ZIP code above, or pick a practice on the map, to see what you’d pay at your age.' : '')
-              : `Prices for age ${S.age}, within ${S.rad} miles.` + (hidden ? ` ${hidden} more ${hidden === 1 ? 'doesn’t' : 'don’t'} see patients your age.` : '') + (closedN ? ` Hiding ${closedN} permanently closed.` : '')}</p>
+              : `Prices for age ${S.age}.` + where + (hidden ? ` ${hidden} more ${hidden === 1 ? 'doesn’t' : 'don’t'} see patients your age.` : '') + (closedN ? ` Hiding ${closedN} permanently closed.` : '')}</p>
+            {S.origin && data && unconf > 0 && <p className="note">Hiding {unconf} {unconf === 1 ? 'practice that hasn’t' : 'practices that haven’t'} said whether {unconf === 1 ? 'it’s' : 'they’re'} taking new patients. {showUnconf}</p>}
           </div>
           <ol className="list" aria-live="polite" onMouseLeave={() => setHot(null)}>
             {!S.origin ? (
@@ -241,31 +283,22 @@ export default function Finder({ stats, initial }: { stats: { total: number; sta
                 <button className="btn primary" type="button" onClick={locate}><Icon name="loc" />Use my location</button></li>
             ) : loading && !data ? <><li className="skel" /><li className="skel" /><li className="skel" /></>
             : !n ? (
-              <li className="empty"><h2>Nothing matches yet</h2><p>Widen the distance, raise the price limit, or show practices that don’t post prices.</p>
+              <li className="empty"><h2>Nothing matches yet</h2><p>{S.acc && unconf ? `${unconf} nearby ${unconf === 1 ? 'practice hasn’t' : 'practices haven’t'} said whether they’re taking new patients. Turn off “Taking new patients” to see them, then call to check.` : 'Widen the distance, raise the price limit, or show practices that don’t post prices.'}</p>
                 <button className="btn dark" type="button" onClick={() => set({ rad: 100, max: 150, acc: false, unk: true, mode: 'all' }, true)}>Reset filters</button></li>
-            ) : [...sponsored, ...rows].map(p => {
-              const num = typeof p.f === 'number', on = S.cmp.includes(p.id);
-              return (
-                <li key={p.id} className={`item${p.id === hot ? ' hot' : ''}${p.sponsor && sponsored.includes(p) ? ' sponsored' : ''}`} tabIndex={0} aria-label={p.sponsor && sponsored.includes(p) ? `Sponsored: ${p.name}` : p.name}
-                  onClick={e => { if (!(e.target as Element).closest('button')) openDetail(p.id); }}
-                  onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); openDetail(p.id); } }}
-                  onMouseEnter={() => setHot(p.id)}>
-                  <div>{p.sponsor && sponsored.includes(p) && <span className="spon">Sponsored</span>}<h2>{p.name}</h2>{p.sponsor && sponsored.includes(p) && p.sponsor.tagline && <p className="tagline">{p.sponsor.tagline}</p>}<div className="where">{p.city}, {p.d == null ? 'virtual' : `${p.d.toFixed(1)} mi away`}</div></div>
-                  <div className={`price${num ? '' : ' call'}`}>{num ? <><b>${p.f}</b><span>per month</span></> : <b>Call for price</b>}</div>
-                  <Tags p={p} />
-                  <div className="line2">
-                    {p.start != null && <span>Joining fee <b>{p.start ? money(p.start) : 'none'}</b></span>}
-                    {p.yr != null && <span>First year <b>{money(p.yr)}{p.start == null ? '+' : ''}</b></span>}
-                  </div>
-                  <button className="cmpbox" type="button" aria-pressed={on} onClick={() => toggleCmp(p.id)}><Icon name={on ? 'check' : 'plus'} size="sm" />{on ? 'Comparing' : 'Compare'}</button>
-                </li>
-              );
-            })}
+            ) : <>
+              {sponsored.length > 0 && (
+                <li className="spgroup" aria-label={`Sponsored ${sponsored.length === 1 ? 'listing' : 'listings'}`}>
+                  <div className="sphead"><span className="spon">Sponsored</span><span className="spwhy">Paid placement, nearby and matching your filters</span></div>
+                  <ol>{sponsored.map(p => item(p, true))}</ol>
+                </li>)}
+              {rows.map(p => item(p, false))}
+            </>}
           </ol>
           <footer className="foot">
-            <p className="addline">Run a direct primary care practice? <button className="linkbtn" type="button" onClick={() => setSubmit({ kind: 'add', p: null })}>Add it free</button> or update your listing from its page.</p>
+            <p className="addline">Run a direct primary care practice? <button className="linkbtn" type="button" onClick={() => setPitch(true)}>Get found by new patients</button>: listing is free, or get featured at the top of local searches.</p>
             <p><strong>DPC isn’t insurance.</strong> It covers primary care only, not the ER, hospital stays, surgery, specialists or imaging, and it doesn’t count as coverage for special enrollment. Most members pair it with an insurance plan.</p>
-            <p>Listings come from public records (the NPI Registry and OpenStreetMap), practice profiles and the practices themselves. Listings marked “details not checked yet” were found automatically. Confirm prices before you join.</p>
+            <p>New to DPC? Read <a href="/blog/what-is-direct-primary-care">what it covers</a>, <a href="/blog/direct-primary-care-cost">what it costs by age</a> and <a href="/blog">more guides</a>.</p>
+            <p>Listings come from public records (the NPI Registry and OpenStreetMap), public directory listings, practice websites and the practices themselves. Listings marked “details not checked yet” were found automatically. Confirm prices before you join.</p>
           </footer>
         </section>
 
@@ -279,7 +312,7 @@ export default function Finder({ stats, initial }: { stats: { total: number; sta
 
         <section className="mapw" aria-label="Map">
           {ready && <MapView origin={S.origin} rad={S.rad} rows={shown} sponsoredIds={sponsored.map(p => p.id)} points={points}
-            onDot={pt => { setZipText(''); set({ origin: [pt[1], pt[2]], label: pt[4] || pt[3], zip: '' }, true); setPendingDetail(pt[0]); }} selected={detail} hot={hot} fitKey={fitKey} visible={view === 'map'}
+            onDot={pt => { setZipText(''); set({ origin: [pt[1], pt[2]], label: pt[4] || pt[3], zip: '', st: '' }, true); setPendingDetail(pt[0]); }} selected={detail} hot={hot} fitKey={fitKey} visible={view === 'map'}
             onPick={id => { openDetail(id); }} onHot={setHot} />}
         </section>
       </main>
@@ -296,6 +329,7 @@ export default function Finder({ stats, initial }: { stats: { total: number; sta
       )}
 
       <CompareDialog open={cmpOpen} items={cmpItems} age={S.age} onClose={() => setCmpOpen(false)} />
+      <PracticeDialog open={pitch} onClose={() => setPitch(false)} onPick={kind => { setPitch(false); setSubmit({ kind, p: null }); }} />
       <SubmitDialog kind={submit?.kind ?? null} practice={submit?.p ?? null} onClose={() => setSubmit(null)} />
       <LeadDialog practice={lead} onClose={() => setLead(null)} />
       {toast && <div className="toast" role="status">{toast}</div>}

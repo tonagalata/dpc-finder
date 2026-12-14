@@ -1,14 +1,13 @@
 import Link from 'next/link';
-import { notFound, redirect } from 'next/navigation';
-import { isAdmin } from '@/lib/auth';
+import { notFound } from 'next/navigation';
+import { requireAdmin } from '@/lib/auth';
 import { listUsers } from '@/lib/clinic';
-import { accountPractices, dailySeries, dollars, getAccount, listInvoices, listLeads, monthStats, searchPractices, thisMonth } from '@/lib/sponsors';
-import { DailyChart, Kpis, LeadsTable, Shell } from '@/components/Dash';
-import { adminNav } from '../../nav';
-import { logout } from '../../actions';
-import { dropUser, invite, link, makeInvoice, removeSponsor, unlink, updateSponsor, voidRange } from '../actions';
-import SponsorForm from '../SponsorForm';
-import InvoiceTable from '../InvoiceTable';
+import { accountPractices, dailySeries, getAccount, listLeads, monthStats, searchPractices, thisMonth } from '@/lib/sponsors';
+import { listInvoices } from '@/lib/invoices';
+import { DailyChart, Kpis, LeadsTable } from '@/components/Dash';
+import { dropUser, invite, link, makeInvoice, removeSponsor, unlink, updateSponsor, voidRange } from '@/app/admin/(panel)/sponsors/actions';
+import SponsorForm from '@/app/admin/(panel)/sponsors/SponsorForm';
+import InvoiceTable from '@/app/admin/(panel)/sponsors/InvoiceTable';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Sponsor', robots: { index: false } };
@@ -16,20 +15,20 @@ export const metadata = { title: 'Sponsor', robots: { index: false } };
 const lastMonth = () => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7); };
 
 export default async function SponsorPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string; invite?: string; q?: string }> }) {
-  if (!(await isAdmin())) redirect('/admin/login');
+  await requireAdmin();
   const id = Number((await params).id);
   const { msg, invite: inviteUrl, q } = await searchParams;
   const a = await getAccount(id);
   if (!a) notFound();
   const [s, series, listings, users, leads, invoices, found] = await Promise.all([
-    monthStats(id), dailySeries(id), accountPractices(id), listUsers(id), listLeads(id, 50), listInvoices(id), q ? searchPractices(q) : Promise.resolve(null)
+    monthStats(id), dailySeries(id), accountPractices(id), listUsers(id), listLeads(id, 50), listInvoices({ accountId: id }), q ? searchPractices(q) : Promise.resolve(null)
   ]);
   const back = `/admin/sponsors/${id}`;
 
   return (
-    <Shell who="Admin" nav={await adminNav()} current="/admin/sponsors" signOut={logout}>
+    <>
       <p className="crumb"><Link href="/admin/sponsors">Sponsors</Link></p>
-      <div className="dtop"><h1>{a.name}</h1><span className={`st ${a.status}`}>{a.status === 'active' ? 'Live' : a.status === 'paused' ? 'Paused by clinic' : 'Suspended'}</span></div>
+      <div className="dtop"><h1>{a.name}</h1>{a.contactEmail && <Link className="btn" href={`/admin/inbox/new?to=${encodeURIComponent(a.contactEmail)}&account=${id}`}>Email them</Link>}<span className={`st ${a.status}`}>{a.status === 'active' ? 'Live' : a.status === 'paused' ? 'Paused by clinic' : 'Suspended'}</span></div>
       {msg && <p className="notice" role="status">{msg}</p>}
       {inviteUrl && <div className="copybox"><label className="f wide"><span>Invite link (shown once)</span><input readOnly value={inviteUrl} /></label></div>}
 
@@ -65,8 +64,9 @@ export default async function SponsorPage({ params, searchParams }: { params: Pr
       <section className="sec"><h2>Invoices</h2>
         <form action={makeInvoice} className="searchrow"><input type="hidden" name="id" value={id} />
           <label className="f"><span>Month</span><input name="month" type="month" defaultValue={lastMonth()} max={thisMonth()} /></label>
-          <button className="btn" type="submit">Create or refresh invoice</button></form>
-        {invoices.length > 0 && <InvoiceTable invoices={invoices} back={back} />}
+          <button className="btn" type="submit">Draft the month’s click invoice</button>
+          <Link className="btn" href={`/admin/invoices/new?account=${id}`}>New custom invoice</Link></form>
+        {invoices.length > 0 && <InvoiceTable invoices={invoices} />}
         <details className="adv"><summary>Remove charges for suspicious clicks</summary>
           <form action={voidRange} className="searchrow"><input type="hidden" name="id" value={id} />
             <label className="f"><span>From</span><input type="date" name="from" required /></label><label className="f"><span>To</span><input type="date" name="to" required /></label>
@@ -82,6 +82,6 @@ export default async function SponsorPage({ params, searchParams }: { params: Pr
         <form action={removeSponsor} className="searchrow"><input type="hidden" name="id" value={id} />
           <label className="chk"><input type="checkbox" name="confirm" value="yes" /> Delete {a.name}, its logins and listing links</label>
           <button className="btn" type="submit">Delete</button></form></section>
-    </Shell>
+    </>
   );
 }
