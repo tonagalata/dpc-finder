@@ -19,6 +19,7 @@ function readAccount(f: FormData): AccountInput {
   return {
     name: String(f.get('name') || '').trim(), contactName: txt(f.get('contact_name')), contactEmail: txt(f.get('contact_email')),
     contactPhone: txt(f.get('contact_phone')), status: f.get('status') === 'suspended' ? 'suspended' : 'active',
+    billing: f.get('billing') === 'request' ? 'request' : 'flat',
     planCents: cents(f.get('plan')), leadCents: cents(f.get('lead')), employerLeadCents: cents(f.get('employer_lead')),
     notify: f.get('notify') === '1', notes: txt(f.get('notes'))
   };
@@ -58,7 +59,7 @@ export async function updatePartner(f: FormData) {
   const a = readAccount(f);
   if (!a.name) go(id, 'The name can’t be empty.');
   await saveAccount({ ...a, id });
-  await logAdmin('partner_updated', `${id} ${a.name}: ${a.status}, ${a.leadCents}¢/request, ${a.employerLeadCents}¢/employer request, ${a.planCents}¢/month`);
+  await logAdmin('partner_updated', `${id} ${a.name}: ${a.status}, ${a.billing === 'request' ? `${a.leadCents}¢/request, ${a.employerLeadCents}¢/employer request, ` : ''}${a.planCents}¢/month`);
   go(id, 'Saved.');
 }
 

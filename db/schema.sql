@@ -42,6 +42,10 @@ CREATE TABLE IF NOT EXISTS practices (
   services TEXT,           -- JSON: ["Same-day visits", …]
   prices TEXT,             -- JSON: [["Lipid panel", "$8"], …]
   booking TEXT,            -- link to book an intro call (Calendly and the like)
+  -- Google Maps place ID (npm run google:match). The only Google data we store: Google's terms allow keeping
+  -- place IDs, but not ratings or reviews, so those are fetched live when a practice page shows them.
+  gplace TEXT,             -- place ID, or '' when no confident match was found
+  gplace_at TEXT,          -- when the match was last looked up
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -75,9 +79,11 @@ CREATE TABLE IF NOT EXISTS accounts (
   contact_email TEXT,
   contact_phone TEXT,
   status TEXT NOT NULL DEFAULT 'active',     -- 'active' | 'suspended' (requests go to the admin instead, nothing is billed)
-  plan_cents INTEGER NOT NULL DEFAULT 0,     -- flat monthly fee, if any
-  lead_cents INTEGER NOT NULL DEFAULT 0,     -- price of each patient request (info or intro call; waitlist sign-ups are free)
-  employer_lead_cents INTEGER NOT NULL DEFAULT 0, -- price of each employer request sent to them
+  -- Prices are agreed with each partner offline and never shown on the site; invoices show one line a month.
+  billing TEXT NOT NULL DEFAULT 'flat',      -- 'flat' (plan_cents a month) | 'request' (plan_cents plus each billable request)
+  plan_cents INTEGER NOT NULL DEFAULT 0,     -- agreed monthly fee (flat), or an optional base fee (request)
+  lead_cents INTEGER NOT NULL DEFAULT 0,     -- 'request' billing: each patient request (info or intro call; waitlist sign-ups are free)
+  employer_lead_cents INTEGER NOT NULL DEFAULT 0, -- 'request' billing: each employer request sent to them
   notify INTEGER NOT NULL DEFAULT 1,         -- email the account when a request arrives
   notes TEXT,                                -- admin-only
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -295,3 +301,11 @@ CREATE TABLE IF NOT EXISTS rate_limits (
   reset_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS rate_limits_reset ON rate_limits (reset_at);
+
+-- Google API requests sent by scripts, per month, so a script can stop at a monthly limit (npm run google:match).
+CREATE TABLE IF NOT EXISTS google_usage (
+  month TEXT NOT NULL,      -- 'YYYY-MM' (UTC)
+  kind TEXT NOT NULL,       -- 'match'
+  requests INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (month, kind)
+);

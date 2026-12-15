@@ -95,7 +95,7 @@ export function LeadDialog({ practice, kind: startKind = 'call', prefill, onClos
             </div></div>
         ) : step === 'about' ? (
           <form onSubmit={next} noValidate>
-            <ol className="steps" aria-label="Steps"><li aria-current="step">About you</li><li>How to reach you</li></ol>
+            <ol className="formsteps" aria-label="Steps"><li aria-current="step">About you</li><li>How to reach you</li></ol>
             {full ? <p className="lead"><b>{practice.name}</b> isn’t taking new patients right now. Join the waitlist and they’ll contact you when a spot opens.</p>
               : <div className="seg kindseg" role="radiogroup" aria-label="What would you like?">
                 {(['call', 'info'] as const).map(k => <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)}>{k === 'call' ? 'Free intro call' : 'Ask a question'}</button>)}
@@ -116,7 +116,7 @@ export function LeadDialog({ practice, kind: startKind = 'call', prefill, onClos
         ) : (
           <form onSubmit={submit} noValidate>
             <input name="company_site" tabIndex={-1} autoComplete="off" className="hp" aria-hidden="true" />
-            <ol className="steps" aria-label="Steps"><li>About you</li><li aria-current="step">How to reach you</li></ol>
+            <ol className="formsteps" aria-label="Steps"><li>About you</li><li aria-current="step">How to reach you</li></ol>
             <div className="grid2">
               <label className="f wide"><span>Your name</span><input name="name" autoComplete="name" required autoFocus /></label>
               <label className="f"><span>Email</span><input name="email" type="email" autoComplete="email" /></label>

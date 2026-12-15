@@ -10,6 +10,7 @@ export const ACTION_LABEL: Record<string, string> = {
   submissions_bulk_approved: 'Researched prices published',
   submission_rejected: 'Submission rejected',
   practice_status: 'Practice status changed',
+  practice_google: 'Google listing linked',
   partner_created: 'Partner created',
   partner_updated: 'Partner updated',
   partner_deleted: 'Partner deleted',

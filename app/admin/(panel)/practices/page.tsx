@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { requireAdmin } from '@/lib/auth';
 import { findPractices, PAGE_SIZE, STATES } from '@/lib/admin';
-import { practiceStatus } from '@/app/admin/actions';
+import { practicePlace, practiceStatus } from '@/app/admin/actions';
+import { mapsLink } from '@/lib/google';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Practices', robots: { index: false, follow: false } };
@@ -48,13 +49,18 @@ export default async function Practices({ searchParams }: { searchParams: Promis
 
       {!rows.length ? <p className="where">No practices match.</p> : (
         <div className="tw"><table className="ctab prac">
-          <thead><tr><th>Practice</th><th>Status</th><th>Listing</th><th>Source</th><th>Updated</th><th><span className="vh">Actions</span></th></tr></thead>
+          <thead><tr><th>Practice</th><th>Status</th><th>Listing</th><th>Source</th><th>Google</th><th>Updated</th><th><span className="vh">Actions</span></th></tr></thead>
           <tbody>{rows.map(p => (
             <tr key={p.id}>
               <td><Link href={`/practice/${p.id}`} target="_blank"><b>{p.name}</b></Link><small>{p.city}{p.state ? `, ${p.state}` : ''}{p.phone ? ` · ${p.phone}` : ''}</small></td>
               <td><span className={`st st-${p.status}`}>{p.status}</span></td>
               <td>{p.listing}{p.priced ? '' : <small>no prices</small>}</td>
               <td><small>{p.src}</small></td>
+              <td>{p.gplace ? <a href={mapsLink(p.name, p.gplace)} target="_blank" rel="noopener">Linked</a> : <small>{p.gplaceAt ? 'No match' : 'Not looked up'}</small>}
+                <details className="gedit"><summary>Edit</summary>
+                  <form action={practicePlace} className="row"><input type="hidden" name="id" value={p.id} /><input type="hidden" name="back" value={here} />
+                    <input name="place" defaultValue={p.gplace ?? ''} placeholder="Place ID (ChIJ…)" aria-label={`Google place ID for ${p.name}`} />
+                    <button className="btn sm" type="submit">Save</button></form></details></td>
               <td><small>{p.updated.slice(0, 10)}</small></td>
               <td><div className="row">{STATUS_NEXT[p.status]?.map(([to, label]) => (
                 <form key={to} action={practiceStatus}>
@@ -72,6 +78,7 @@ export default async function Practices({ searchParams }: { searchParams: Promis
           {page < pages ? <Link className="btn" href={qs({ page: String(page + 1) })}>Next</Link> : <span />}
         </nav>
       )}
+      <p className="small where">Google: the place ID behind a listing’s Google reviews. <code>npm run google:match</code> finds them; fix a wrong one here (Google’s Place ID Finder shows the ID for any business), or save it empty for “no Google listing”.</p>
       <p className="small where">To change prices, hours or other details, open the practice page and use “Update the listing”; the change comes back here as a submission to approve.</p>
     </>
   );

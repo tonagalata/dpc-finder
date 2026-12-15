@@ -26,7 +26,7 @@ export async function overview(): Promise<Overview> {
     `SELECT SUM(kind != 'feature') AS total, SUM(kind = 'add') AS a, SUM(kind = 'update') AS u, SUM(kind = 'report') AS r, SUM(kind = 'feature') AS f,
        MIN(CASE WHEN kind != 'feature' THEN created_at END) AS oldest FROM submissions WHERE status = 'pending'`,
     { sql: `SELECT COUNT(*) AS total, SUM(status = 'active') AS active, (SELECT COALESCE(SUM(plan_cents), 0) FROM accounts WHERE status = 'active') +
-            (SELECT COALESCE(SUM(price_cents), 0) FROM leads WHERE billable = 1 AND status != 'invalid' AND created_at >= ?) AS billed FROM accounts`, args: [since] },
+            (SELECT COALESCE(SUM(l.price_cents), 0) FROM leads l JOIN accounts a ON a.id = l.account_id AND a.billing = 'request' WHERE l.billable = 1 AND l.status != 'invalid' AND l.created_at >= ?) AS billed FROM accounts`, args: [since] },
     { sql: `SELECT (SELECT COUNT(*) FROM events WHERE type = 'view' AND created_at >= ?) AS views,
             COUNT(*) AS requests, SUM(account_id IS NOT NULL) AS delivered, SUM(status IN ('booked', 'joined')) AS booked FROM leads WHERE kind != 'waitlist' AND created_at >= ?`, args: [since, since] },
     `SELECT COUNT(*) AS n, SUM(amount_cents) AS cents, SUM(status = 'sent' AND due_on < date('now')) AS late, (SELECT COUNT(*) FROM email_threads WHERE folder = 'inbox' AND unread > 0) AS mail FROM invoices WHERE status = 'sent'`,
@@ -47,7 +47,7 @@ export async function overview(): Promise<Overview> {
   };
 }
 
-export type PracticeRow = { id: string; name: string; city: string; state: string | null; status: string; listing: string; priced: boolean; phone: string | null; src: string; updated: string };
+export type PracticeRow = { id: string; name: string; city: string; state: string | null; status: string; listing: string; priced: boolean; phone: string | null; src: string; gplace: string | null; gplaceAt: string | null; updated: string };
 export type PracticeQuery = { q?: string; state?: string; status?: string; listing?: string; page?: number };
 export const PAGE_SIZE = 50;
 
@@ -68,13 +68,13 @@ export async function findPractices(f: PracticeQuery): Promise<{ rows: PracticeR
   const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const page = Math.max(1, f.page || 1);
   const [rows, count] = await db().batch([
-    { sql: `SELECT id, name, city, state, status, listing, tiers IS NOT NULL AS priced, phone, src, updated_at FROM practices ${w}
+    { sql: `SELECT id, name, city, state, status, listing, tiers IS NOT NULL AS priced, phone, src, gplace, gplace_at, updated_at FROM practices ${w}
             ORDER BY updated_at DESC, name LIMIT ? OFFSET ?`, args: [...args, PAGE_SIZE, (page - 1) * PAGE_SIZE] },
     { sql: `SELECT COUNT(*) AS n FROM practices ${w}`, args }
   ], 'read');
   return {
     total: num(count.rows[0]?.n),
-    rows: rows.rows.map(r => ({ id: String(r.id), name: String(r.name), city: String(r.city ?? ''), state: (r.state as string) ?? null, status: String(r.status), listing: String(r.listing), priced: !!num(r.priced), phone: (r.phone as string) ?? null, src: String(r.src ?? ''), updated: String(r.updated_at) }))
+    rows: rows.rows.map(r => ({ id: String(r.id), name: String(r.name), city: String(r.city ?? ''), state: (r.state as string) ?? null, status: String(r.status), listing: String(r.listing), priced: !!num(r.priced), phone: (r.phone as string) ?? null, src: String(r.src ?? ''), gplace: (r.gplace as string) ?? null, gplaceAt: (r.gplace_at as string) ?? null, updated: String(r.updated_at) }))
   };
 }
 

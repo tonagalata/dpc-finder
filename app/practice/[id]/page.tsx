@@ -9,6 +9,7 @@ import { Icon } from '@/components/Icon';
 import { SiteFooter, SiteHeader } from '@/components/Site';
 import { LeadButtons, TrackedLink, ViewBeacon } from '@/components/Lead';
 import Extras from '@/components/Extras';
+import GoogleReviews from '@/components/GoogleReviews';
 
 export const revalidate = 3600;
 
@@ -90,6 +91,7 @@ export default async function PracticePage({ params }: Params) {
         {open && <p className="reqnote">Your request goes only to this practice. It’s free, and you don’t have to join.</p>}
         {p.tiers && <section className="sec"><h2>Monthly fee by age</h2><div className="tiers">{p.tiers.map(t => <div key={t.join()} className="tier"><span>{tierLabel(t)}</span><span>${t[2]}/mo</span></div>)}</div></section>}
         <Extras p={p} H="h2" />
+        {p.gplace && <GoogleReviews practiceId={p.id} name={p.name} placeId={p.gplace} H="h2" />}
         {facts.length > 0 && <section className="sec"><h2>Good to know</h2><dl className="facts2">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>}
         {p.note && <section className="sec"><h2>From the practice</h2><p>{p.note}</p></section>}
         <section className="sec"><h2>What direct primary care covers</h2>

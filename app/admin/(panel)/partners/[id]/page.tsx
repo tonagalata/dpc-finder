@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireAdmin } from '@/lib/auth';
 import { listUsers } from '@/lib/clinic';
-import { accountPractices, getAccount, lastMonth, searchPractices, thisMonth } from '@/lib/partners';
+import { accountPractices, dollars, getAccount, lastMonth, searchPractices, thisMonth } from '@/lib/partners';
 import { accountReport, dailySeries, listLeads, reportSent } from '@/lib/leads';
 import { listInvoices, monthLabel } from '@/lib/invoices';
 import { DailyChart, LeadsTable, ReportKpis } from '@/components/Dash';
@@ -75,7 +75,7 @@ export default async function PartnerPage({ params, searchParams }: { params: Pr
           <label className="f"><span>Month</span><input name="month" type="month" defaultValue={lastMonth()} max={thisMonth()} /></label>
           <button className="btn" type="submit">Draft the month’s invoice</button>
           <Link className="btn" href={`/admin/invoices/new?account=${id}`}>New custom invoice</Link></form>
-        <p className="where">The month’s invoice bills the plan (if any) and every billable request delivered that month, except those the practice marked “Spam or fake”. Stop billing one below.</p>
+        <p className="where">{a.billing === 'request' ? <>The month’s invoice is one line: the base fee (if any) plus every billable request delivered that month, except those the practice marked “Spam or fake”. Stop billing one below.</> : <>The month’s invoice is one line: the agreed monthly fee of {dollars(a.planCents)}.</>}</p>
         {invoices.length > 0 && <InvoiceTable invoices={invoices} />}
       </section>
 

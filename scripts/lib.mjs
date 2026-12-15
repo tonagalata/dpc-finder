@@ -74,8 +74,8 @@ export async function setupSchema() {
     console.log('Moved patient requests to the new format.');
   }
   // Columns added since a table was first created.
-  const add = { practices: ['verified TEXT', 'photos TEXT', 'video TEXT', 'services TEXT', 'prices TEXT', 'booking TEXT'],
-    accounts: ['plan_cents INTEGER NOT NULL DEFAULT 0', 'lead_cents INTEGER NOT NULL DEFAULT 0', 'employer_lead_cents INTEGER NOT NULL DEFAULT 0', 'notify INTEGER NOT NULL DEFAULT 1'] };
+  const add = { practices: ['verified TEXT', 'photos TEXT', 'video TEXT', 'services TEXT', 'prices TEXT', 'booking TEXT', 'gplace TEXT', 'gplace_at TEXT'],
+    accounts: ['plan_cents INTEGER NOT NULL DEFAULT 0', 'lead_cents INTEGER NOT NULL DEFAULT 0', 'employer_lead_cents INTEGER NOT NULL DEFAULT 0', 'notify INTEGER NOT NULL DEFAULT 1', "billing TEXT NOT NULL DEFAULT 'flat'"] };
   for (const [t, list] of Object.entries(add)) {
     const have = await colsOf(t);
     for (const c of list) if (!have.includes(c.split(' ')[0])) await db().execute(`ALTER TABLE ${t} ADD COLUMN ${c}`);

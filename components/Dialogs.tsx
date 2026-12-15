@@ -112,7 +112,7 @@ export function SubmitDialog({ kind, practice, onClose }: { kind: Kind | null; p
                 <F id="contact" label="Your email (not published)" type="email" ac="email" wide />
               </div>
             </> : kind === 'feature' ? <>
-              <p className="lead">Partners get screened patient requests sent straight to them, a Verified badge, a richer listing and a monthly report. You pay only for requests. Tell us where to reach you and we’ll set it up.</p>
+              <p className="lead">Partners get screened patient requests sent straight to them, a Verified badge, a richer listing and a monthly report. Tell us where to reach you and we’ll call to talk through a plan that fits your practice.</p>
               <div className="grid2">
                 <F id="name" label="Practice name" value={practice?.name} req wide ac="organization" />
                 <F id="street" label="Street address and suite" req wide ac="address-line1" />
@@ -178,7 +178,7 @@ export function PracticeDialog({ open, onClose, onPick }: { open: boolean; onClo
           </section>
           <section className="plan hot">
             <h3>Partner</h3>
-            <p className="cost">Pay per request</p>
+            <p className="cost">Let’s talk</p>
             <ul>
               <li><Icon name="check" size="sm" />Screened requests the moment they’re sent: family size, distance, budget, HSA, start date</li>
               <li><Icon name="check" size="sm" />Intro-call booking, and a waitlist when you’re full</li>
@@ -186,6 +186,7 @@ export function PracticeDialog({ open, onClose, onPick }: { open: boolean; onClo
               <li><Icon name="check" size="sm" />Verified badge, photos, video, services and your full price list</li>
               <li><Icon name="check" size="sm" />Requests from local employers looking for a DPC benefit</li>
             </ul>
+            <p className="fine">Plans are set up with each practice. Tell us about yours and we’ll get in touch.</p>
             <button className="btn primary" type="button" onClick={() => onPick('feature')}>Become a partner</button>
           </section>
         </div>

@@ -84,8 +84,8 @@ export default function Body() {
       </p>
       <Note title="Want more new patients?">
         Partner practices get patient requests the moment they’re sent, already screened for family size, distance,
-        budget, HSA and start date, plus employer requests and a monthly report of views, requests and new members. You
-        pay only for requests, and search results are never ranked by who pays. <Link href="/find?for=practices">See the options</Link>.
+        budget, HSA and start date, plus employer requests and a monthly report of views, requests and new members.
+        Search results are never ranked by who pays. <Link href="/find?for=practices">See the options</Link>.
       </Note>
     </>
   );

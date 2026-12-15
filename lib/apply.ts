@@ -107,7 +107,7 @@ export async function applyWithId(sub: Submission, opts: ApplyOptions = {}): Pro
     hours: 'Not posted', doc: 'Not posted', since: null, ages: 'Not posted', talk: 'Not posted', disc: 'Not posted',
     note: null, src: 'Practice submission', checked: month(), listing: 'basic', status: 'open',
     statusChecked: month(), statusSrc: 'Practice submission, reviewed', statusNote: null,
-    verified: null, photos: null, video: null, services: null, prices: null, booking: null
+    verified: null, photos: null, video: null, services: null, prices: null, booking: null, gplace: null
   };
 
   if (raw.name) p.name = raw.name.trim();

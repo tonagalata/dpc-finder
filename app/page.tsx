@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: { absolute: 'DPC Finder: find direct primary care near you and see your price' },
-  description: 'Search direct primary care practices by ZIP code. See the monthly fee at your age, what’s included, and whether they’re taking new patients.',
+  description: 'Search direct primary care practices by ZIP code. See the monthly fee at your age and what’s included, then ask for a free intro call.',
   alternates: { canonical: '/' }
 };
 
@@ -20,7 +20,9 @@ const FAQ: [string, string][] = [
   ['How much does it cost?', 'It depends on your age and the practice. Among practices that post prices, the typical adult membership at 45 is $89 a month, and children’s memberships are often around $50.'],
   ['Do I still need insurance?', 'Almost everyone should keep insurance. DPC covers everyday primary care, not emergencies, hospital stays, surgery or specialists. Many members pair it with a lower-cost, high-deductible plan.'],
   ['Can I pay with an HSA?', 'Yes. Since January 2026, people with a health savings account can pay qualifying DPC fees from it, up to $150 a month for one person or $300 for a family.'],
-  ['Does it cost anything to use DPC Finder?', 'No. Searching is free and you don’t need an account. Practices list for free too. Some pay DPC Finder when patients send them a request, but no practice can pay to be shown first.']
+  ['How do I get in touch with a practice?', 'Open its listing and choose Free intro call or Ask a question. A few quick questions (who would join, your ZIP, when you’d like to start) tell the practice who’s asking, and it gets back to you directly. Your details go to that practice only. If it’s full, you can join its waitlist instead.'],
+  ['What does “Verified” mean?', 'The practice has confirmed that it runs the listing and keeps it up to date, including its prices. It isn’t a rating or an endorsement, and verified practices aren’t ranked any higher.'],
+  ['Does it cost anything to use DPC Finder?', 'No. Searching and sending requests are free, and you don’t need an account. Practices list for free too. Some practices are partners and pay DPC Finder for extras like screened requests and reports, but no practice can pay to be shown first.']
 ];
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
@@ -51,11 +53,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
             <h1>A doctor who knows you, for one flat monthly fee.</h1>
             <p className="lede">
               Direct primary care practices skip insurance billing for everyday care. You pay the practice directly and get
-              longer visits, same-week appointments and a doctor you can text.
+              longer visits, same-week appointments and a doctor you can text. Find one near you, see your price, and ask
+              for a free intro call.
             </p>
             <ZipSearch id="hero" big />
             <p className="hfine">
-              {s.total.toLocaleString('en-US')} practices in {s.states} states. Free to search, no account needed.
+              {s.total.toLocaleString('en-US')} practices in {s.states} states. Free to search and to request an intro call. No account needed.
             </p>
           </div>
 
@@ -114,8 +117,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
               <p>Line up two or three practices side by side: monthly fee, joining fee, hours, and how you reach the doctor.</p>
             </li>
             <li>
-              <b>Call and meet them</b>
-              <p>Most DPC doctors offer a free meet-and-greet. Ask if they’re taking new patients and what labs cost.</p>
+              <b>Ask for a free intro call</b>
+              <p>Send a request from the listing and the practice gets back to you. Most DPC doctors offer a free meet-and-greet. If a practice is full, join its waitlist.</p>
             </li>
           </ol>
           <Link className="btn dark" href="/find">Start a search</Link>
@@ -124,7 +127,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
         <section className="hsec employers" aria-labelledby="emp-h">
           <div>
             <h2 id="emp-h">Looking for a health benefit for your team?</h2>
-            <p>Small businesses offer direct primary care to give employees a doctor they can text, for one predictable cost per person. Tell us about your team and we’ll introduce you to practices nearby.</p>
+            <p>Small businesses offer direct primary care to give employees a doctor they can text, for one predictable cost per person. Tell us about your team and we’ll introduce you to practices nearby that work with employers. The introduction is free.</p>
           </div>
           <Link className="btn primary" href="/employers">DPC for employers</Link>
         </section>
@@ -133,19 +136,19 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
           <div className="fp-copy">
             <h2 id="pr-h">Run a direct primary care practice?</h2>
             <p>
-              Patients here are already sold on DPC. They compare prices at their age, then ask for an intro call.
-              Partners get those requests screened (family size, distance, budget, HSA, start date) and a monthly report
-              showing where their new members came from.
+              People here are ready to join. They see your price at their age, then ask you for an intro call, and they
+              answer a few questions first, so you know who you’re calling: family size, distance, start date, coverage
+              and budget. Every listing is ranked the same way, partner or not.
             </p>
             <div className="fp-acts">
-              <Link className="btn primary" href="/find?for=practices">Add or update your listing</Link>
+              <Link className="btn primary" href="/find?for=practices">Get patient requests</Link>
               <Link className="btn ghost" href="/blog/how-patients-choose-a-dpc-practice">How patients choose</Link>
             </div>
           </div>
           <dl className="fp-facts">
-            <div><dt>Free</dt><dd>to list your practice and keep it up to date</dd></div>
-            <div><dt>Your price</dt><dd>shown at each patient’s age, so nobody has to call to ask</dd></div>
-            <div><dt>Pay per request</dt><dd>as a partner: screened patient and employer requests, a verified listing and a monthly report</dd></div>
+            <div><dt>Free listing</dt><dd>your prices, shown at each patient’s age, and requests from patients near you</dd></div>
+            <div><dt>Partners</dt><dd>get requests the moment they’re sent, a Verified badge, photos and a full price list, and introductions to local employers</dd></div>
+            <div><dt>Monthly report</dt><dd>for partners: views, requests, booked intro calls and new members. Plans are set up with each practice</dd></div>
           </dl>
         </section>
 

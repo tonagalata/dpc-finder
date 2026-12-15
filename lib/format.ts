@@ -18,6 +18,10 @@ export const tierLabel = (t: Tier) => (t[0] === 0 && t[1] >= 99) ? 'Any age' : t
 
 export const notPosted = (v: string | null | undefined) => !v || v === 'Not posted';
 
+/** A place on Google Maps by its place ID (Maps URLs: free, no API key). */
+export const mapsLink = (name: string, placeId: string) =>
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name)}&query_place_id=${encodeURIComponent(placeId)}`;
+
 export function directionsUrl(p: Pick<Practice, 'name' | 'addr'>) {
   return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${p.name} ${p.addr}`);
 }

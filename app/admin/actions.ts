@@ -6,6 +6,7 @@ import { applySubmission } from '@/lib/apply';
 import { getPractice, getSubmission, setPracticeStatus, setSubmissionStatus } from '@/lib/db';
 import { queuePosition } from '@/lib/admin';
 import type { SubmissionData } from '@/lib/types';
+import { parsePlaceId, setPlaceId } from '@/lib/google';
 
 /* ---------- signing in and out ---------- */
 export async function login(_: string | null, form: FormData): Promise<string | null> {
@@ -100,6 +101,24 @@ export async function practiceStatus(form: FormData) {
   await logAdmin('practice_status', `${id} (${p!.name}): ${p!.status} → ${status}`);
   revalidatePath(`/practice/${id}`);
   redirect(`${to}${to.includes('?') ? '&' : '?'}msg=${encodeURIComponent(`${p!.name} is now ${status}.`)}`);
+}
+
+/** Sets (or clears, when empty) the Google place ID behind a practice's Google reviews. */
+export async function practicePlace(form: FormData) {
+  await requireAdmin();
+  const id = String(form.get('id') || '');
+  const ret = String(form.get('back') || '/admin/practices');
+  const to = ret.startsWith('/admin/practices') ? ret : '/admin/practices';
+  const back = (msg: string) => redirect(`${to}${to.includes('?') ? '&' : '?'}msg=${encodeURIComponent(msg)}`);
+  const p = await getPractice(id);
+  if (!p) back('That practice no longer exists.');
+  const raw = String(form.get('place') || '').trim();
+  const place = raw ? parsePlaceId(raw) : null;
+  if (raw && !place) back('That isn’t a Google place ID. It looks like ChIJ… (or paste a link with query_place_id=…).');
+  await setPlaceId(id, place);
+  await logAdmin('practice_google', `${id} (${p!.name}): ${place ?? 'no Google listing'}`);
+  revalidatePath(`/practice/${id}`);
+  back(place ? `${p!.name} is linked to its Google listing.` : `${p!.name} has no Google listing now.`);
 }
 
 /* ---------- security ---------- */

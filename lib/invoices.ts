@@ -1,7 +1,7 @@
 import 'server-only';
 import { randomBytes } from 'node:crypto';
 import { db } from './db';
-import { dollars, getAccount } from './partners';
+import { dollars, getAccount, type Account } from './partners';
 import { billedLeads } from './leads';
 
 export type InvoiceStatus = 'open' | 'sent' | 'paid' | 'void';
@@ -126,26 +126,25 @@ export async function deleteDraft(id: number): Promise<boolean> {
   return r.rowsAffected > 0;
 }
 
-/** The lines of a partner's bill for a month: its plan, if it has one, then requests delivered at their price. */
-async function monthLines(accountId: number, planCents: number, month: string): Promise<{ lines: InvoiceItem[]; count: number }> {
-  const label = monthLabel(month);
-  const groups = await billedLeads(accountId, month);
-  const lines: InvoiceItem[] = [];
-  if (planCents > 0) lines.push({ description: `Partner listing, ${label}`, qty: 1, unitCents: planCents });
-  for (const g of groups) lines.push({ description: `${g.kind === 'employer' ? 'Employer requests' : 'Patient requests'} delivered, ${label}`, qty: g.n, unitCents: g.priceCents });
-  return { lines, count: groups.reduce((t, g) => t + g.n, 0) };
+/** A partner's bill for a month: the agreed fee, plus billable requests if they're billed per request. */
+async function monthLines(a: Account, month: string): Promise<{ lines: InvoiceItem[]; count: number }> {
+  const label = monthLabel(month), planCents = a.planCents;
+  const groups = a.billing === 'request' ? await billedLeads(a.id, month) : [];
+  // One line, whatever the agreement: the partner sees the month's total, not a price per request.
+  const total = planCents + groups.reduce((t, g) => t + g.n * g.priceCents, 0);
+  return { lines: total > 0 ? [{ description: `DPC Finder partnership, ${label}`, qty: 1, unitCents: total }] : [], count: groups.reduce((t, g) => t + g.n, 0) };
 }
 /** Marks the lines this code writes, so a refresh replaces them and keeps any you added by hand. */
-const isMonthLine = (i: InvoiceItem, month: string) => i.description.endsWith(`, ${monthLabel(month)}`) && /^(Partner listing|Patient requests delivered|Employer requests delivered|Sponsored listing)/.test(i.description);
+const isMonthLine = (i: InvoiceItem, month: string) => i.description.endsWith(`, ${monthLabel(month)}`) && /^(DPC Finder partnership|Partner listing|Patient requests delivered|Employer requests delivered|Sponsored listing)/.test(i.description);
 
 /** Creates (or, while still a draft, refreshes) a partner's invoice for a finished month. */
 export async function monthlyInvoice(accountId: number, month: string): Promise<string> {
   const a = await getAccount(accountId);
   if (!a) return 'That partner no longer exists.';
-  const { lines, count } = await monthLines(accountId, a.planCents, month);
+  const { lines, count } = await monthLines(a, month);
   const ex = await db().execute({ sql: `SELECT id, status, number FROM invoices WHERE account_id = ? AND month = ?`, args: [accountId, month] });
   const label = monthLabel(month);
-  const what = `${count} ${count === 1 ? 'request' : 'requests'}${a.planCents ? ' plus the monthly plan' : ''}`;
+  const what = a.billing === 'request' ? `${count} billed ${count === 1 ? 'request' : 'requests'}${a.planCents ? ' plus the base fee' : ''}` : 'monthly fee';
   if (ex.rows[0]) {
     const e = ex.rows[0];
     if (e.status !== 'open') return `${e.number} for ${label} is already ${e.status}.`;

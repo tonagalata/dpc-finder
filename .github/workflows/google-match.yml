@@ -1,0 +1,33 @@
+name: Match practices to Google listings
+
+# Runs on the 1st of each month (and on demand). Each month it looks up as many practices as the monthly limit
+# allows (1,000 Google requests, counted in the database across every run), until every practice has been looked up.
+# After that it only picks up new practices. Needs repo secrets TURSO_DATABASE_URL, TURSO_AUTH_TOKEN and
+# GOOGLE_MAPS_API_KEY; skips if they're missing. Stores only Google place IDs, straight in the database.
+on:
+  schedule:
+    - cron: '41 14 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  match:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Look up this month's practices
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+        run: |
+          if [ -z "$TURSO_DATABASE_URL" ] || [ -z "$GOOGLE_MAPS_API_KEY" ]; then echo "Secrets not set; skipping."; exit 0; fi
+          mkdir -p data
+          node scripts/google-match.mjs --monthly 1000

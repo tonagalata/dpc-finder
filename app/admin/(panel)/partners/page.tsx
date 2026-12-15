@@ -46,14 +46,14 @@ export default async function Partners({ searchParams }: { searchParams: Promise
         <div className="kpi"><span>Requests delivered</span><b>{tot.requests.toLocaleString()}</b></div>
         <div className="kpi"><span>Partner listing views</span><b>{tot.views.toLocaleString()}</b></div>
       </div>
-      {!accounts.length ? <div className="empty"><h2>No partners yet</h2><p>Add a practice, set its price per request, link its listing, then send it an invite. Requests for listings without a partner wait under <Link href="/admin/leads">Leads</Link>.</p><Link className="btn primary" href="/admin/partners/new">Add the first partner</Link></div> : <>
+      {!accounts.length ? <div className="empty"><h2>No partners yet</h2><p>Add a practice, record the plan you agreed, link its listing, then send it an invite. Requests for listings without a partner wait under <Link href="/admin/leads">Leads</Link>.</p><Link className="btn primary" href="/admin/partners/new">Add the first partner</Link></div> : <>
         <div className="tw"><table className="ctab">
-          <thead><tr><th>Partner</th><th>Status</th><th>Per request</th><th>Views</th><th>Requests</th><th>Billed</th><th>Listings</th></tr></thead>
+          <thead><tr><th>Partner</th><th>Status</th><th>Agreement</th><th>Views</th><th>Requests</th><th>Billed</th><th>Listings</th></tr></thead>
           <tbody>{accounts.map(a => (
             <tr key={a.id}>
               <td><Link href={`/admin/partners/${a.id}`}><b>{a.name}</b></Link>{a.contactName && <small>{a.contactName}</small>}</td>
               <td><span className={`st ${a.status}`}>{a.status === 'active' ? 'Active' : 'On hold'}</span></td>
-              <td>{dollars(a.leadCents)}<small>{dollars(a.employerLeadCents)} employer{a.planCents ? `, ${dollars(a.planCents)}/mo` : ''}</small></td>
+              <td>{a.billing === 'request' ? <>{dollars(a.leadCents)} a request<small>{dollars(a.employerLeadCents)} employer{a.planCents ? `, plus ${dollars(a.planCents)}/mo` : ''}</small></> : <>{dollars(a.planCents)}/mo<small>Flat fee</small></>}</td>
               <td>{a.month.views}</td>
               <td>{a.month.requests}{a.newLeads ? <small>{a.newLeads} not yet contacted</small> : null}</td>
               <td>{dollars(a.month.billedCents)}</td>

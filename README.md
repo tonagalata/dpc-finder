@@ -82,22 +82,22 @@ DPC Finder is a neutral directory that earns from leads. Every listing is ranked
 
 **Employers (`/employers`).** Small businesses describe their team (size, ZIP, who it covers, budget, timing, what they offer today). Under **Leads → Employer requests**, tick 2–3 partner practices nearby (listed within 30 miles, partners first) and send. Each becomes an employer request in that partner's dashboard.
 
-**Partners (`/admin/partners`).** A partner is a practice business that pays per request. For each one you set a price per patient request, a price per employer request (the new-partner form starts at $25 and $200) and an optional flat monthly plan. Waitlist sign-ups are always free. Practices ask to become partners from **For practices → Become a partner**; their requests show at the top of the Partners page.
-1. **Set up partner** (from a request, or **New partner**), with the prices you agreed.
+**Partners (`/admin/partners`).** A partner is a practice business that pays DPC Finder under a plan agreed with them offline. Prices never appear on the site or in the partner's dashboard. Under **Agreement**, choose how each one pays: a **flat monthly fee**, or **per request** (a price per patient request and per employer request, the form starts at $25 and $200, plus an optional base fee). Waitlist sign-ups are never billed. Practices ask to become partners from **For practices → Become a partner**; their requests show at the top of the Partners page.
+1. **Set up partner** (from a request, or **New partner**), with the plan you agreed.
 2. **Link their listing.** Linking marks it **Verified** and routes its requests to them. Only link a practice you've confirmed runs it.
 3. **Create invite link** and send it. The link works once and expires in 14 days.
 
 **Partner dashboard (`/clinic`).**
 - **Report**: listing views, requests (intro calls, questions, employers), booked intro calls and new members, calls, website visits and directions, compared with the month before, for any of the last 6 months, plus a 30-day chart. Each person is counted once a day; bots aren't counted; no IP addresses are stored.
-- **Requests**: the inbox, with a status for each: New, Contacted, Intro call booked, Joined, Not a fit, Spam or fake. Booked and Joined feed the report. Spam or fake requests aren't billed.
+- **Requests**: the inbox, with a status for each: New, Contacted, Intro call booked, Joined, Not a fit, Spam or fake. Booked and Joined feed the report. Spam or fake requests don't count in the report (or toward a per-request bill).
 - **Your listing**: changes that go live straight away because the listing is verified as theirs: taking new patients (or full, with a waitlist), an About text, up to 8 photos (links to images on their own site), a YouTube or Vimeo video, services included, a member price list ("Lipid panel: $8") and a booking link. Prices by age, hours and address still go through review.
-- **Billing**: their prices, this month so far, invoices.
+- **Billing**: the amount due with a **View and pay** button per invoice (the invoice's "How to pay" note says how), and past payments. No prices are shown; changes to the plan go through billing@.
 
 **Monthly reports.** Early each month, on Partners, use **Email monthly reports to every partner** for last month (or **Email report** on one partner). Each report says how many people viewed the listing, asked to hear from them, booked a call and joined, with the change on the month before. A month is never sent twice unless you tick "Send again". Reports and request emails need email set up (see `.env.example`).
 
-**Invoicing (`/admin/invoices`).** At the start of each month, **Create drafts for every partner** for last month: the plan (if any) plus every billable request delivered that month, grouped by price. On a partner's page you can stop billing a single request (**Don't bill**), then refresh the draft. Send the bills, then **Mark sent** and **Mark paid**. Partners see the same status under Billing.
+**Invoicing (`/admin/invoices`).** At the start of each month, **Create drafts for every partner** for last month. Each invoice has one line, "DPC Finder partnership, {Month}": the flat fee, or for per-request partners the base fee plus every billable request delivered that month. On a per-request partner's page you can stop billing a single request (**Don't bill**), then refresh the draft. Send the bills, then **Mark sent** and **Mark paid**. Partners see the same status under Billing.
 
-**Upgrading from sponsored listings.** `npm run db:setup` moves the old data over: sponsored clicks become listing views (impressions are dropped), Request-info messages become questions, paused sponsors become active partners, and their linked listings become Verified. Request prices start at $0 for existing accounts, so nothing is billed until you set each partner's prices.
+**Upgrading from sponsored listings.** `npm run db:setup` moves the old data over: sponsored clicks become listing views (impressions are dropped), Request-info messages become questions, paused sponsors become active partners, and their linked listings become Verified. Existing accounts start on a flat fee of $0, so nothing is billed until you record each partner's plan.
 
 ## Growing the list nationwide
 
@@ -137,6 +137,30 @@ It skips listings it has already researched, so you can stop and rerun. A summar
 In `/admin`, spot-check a few, then **Publish researched prices** publishes every automated result that found prices in one go. Ones without prices, and "not DPC" reports, stay for one-by-one review. Published listings show "Prices come from the practice's website" until the monthly status check confirms they're open.
 
 Cost: everything runs on Claude Haiku 5.5. Each listing reads about 5,000–10,000 words of website text, and listings without a website use up to 2 web searches ($10 per 1,000 searches). The run prints its token and search totals at the end.
+
+## Google reviews (`npm run google:match`)
+
+Practice pages (and the practice drawer in search) show the practice's Google rating and up to 5 reviews, with a link to all of them on Google Maps.
+
+**What's stored, and what isn't.** Google's terms let you keep a place's **place ID** but not its rating, reviews, name or address. So each practice is looked up on Google **once**, and only its place ID is saved (`practices.gplace`). The rating and reviews are fetched live from Google when a visitor scrolls to them (`/api/reviews/[id]`), and they're never stored or cached. Bots get nothing, and pages where nobody scrolls that far cost nothing.
+
+**Setup.**
+1. In the Google Cloud console, create a project with billing, enable **Places API (New)**, and create an API key. Restrict the key to the Places API (New).
+2. Add it to `.env` and to Netlify's environment variables as `GOOGLE_MAPS_API_KEY`. The key is only used on the server.
+3. Run `npm run db:setup` (adds the place ID columns), then match the practices:
+
+```bash
+npm run google:match -- --state NC --limit 20 --dry-run   # try a few, store nothing
+npm run google:match                                      # this month's share (see below)
+```
+
+**1,000 a month.** The script sends at most **1,000 Google requests per calendar month**. It counts them in the database (`google_usage`) across every run, including dry runs, and stops when the month's 1,000 are used, so running it twice can't go over. `.github/workflows/google-match.yml` runs it on the 1st of each month, so about 3,100 practices take four months. After that it only looks up new practices. It goes in order of value: verified (partner) listings first, then open practices, then the most viewed. Add repo secrets `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` and `GOOGLE_MAPS_API_KEY` for the workflow (the status check uses the same ones). To start this month without waiting for the 1st, run `npm run google:match` once, or use **Run workflow** on GitHub. Change the limit with `--monthly 500`.
+
+The script stores a match only when the name agrees and the Google place is close to the listing's address (within 150 m, or 1 km for a near-exact name). It skips other kinds of business such as dentists, vets and pharmacies. Anything doubtful stays unmatched. Every result, with a Google Maps link to check it, goes to `data/google-match-report.csv`. Already-checked practices are skipped, so you can stop and rerun; `--redo` checks them all again (still within the monthly limit). If Google retires a place ID, the practice page clears it, and the next run looks it up again.
+
+**Fixing a match.** `/admin` → **Practices** has a **Google** column showing Linked, No match or Not looked up. Under **Edit**, paste a place ID (Google's Place ID Finder shows the ID for any business) or a Maps link containing `query_place_id=`. Save it empty to remove the Google listing.
+
+**Cost.** Matching is one Text Search request per practice, at most 1,000 a month. The monthly status check (`check-status`) uses the same kind of request, so it shares Google's free allowance. Showing reviews is one Place Details request each time a visitor scrolls to them, on the more expensive tier that includes reviews. Both have a monthly free allowance; see Google's Places API pricing page for current numbers. Set a budget alert and a daily quota on the key in Google Cloud. Google ratings must not be added to the page's structured data (schema.org ratings), because Google's rules don't allow ratings taken from another site.
 
 ## Keeping listings current
 

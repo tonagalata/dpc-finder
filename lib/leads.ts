@@ -62,8 +62,8 @@ export type LeadInput = {
 };
 
 /**
- * Saves a patient's request. If a partner runs the listing it goes straight to them (and is billed at their price,
- * except waitlist sign-ups); otherwise it waits in the admin's Leads page to be passed on.
+ * Saves a patient's request. If a partner runs the listing it goes straight to them (priced only for partners billed
+ * per request, and never for waitlist sign-ups); otherwise it waits in the admin's Leads page to be passed on.
  */
 export async function addLead(input: LeadInput, visitor: string): Promise<{ error: string } | { booking: string | null; practice: string }> {
   const p = await getPractice(input.practiceId);
@@ -76,7 +76,7 @@ export async function addLead(input: LeadInput, visitor: string): Promise<{ erro
     try { const z = await zipLookup(input.zip); if (z) miles = Math.round(distance([z.lat, z.lng], [p.lat, p.lng]) * 10) / 10; } catch { /* distance is a nice-to-have */ }
   }
   const partner = await partnerOf(p.id);
-  const price = partner && input.kind !== 'waitlist' ? partner.leadCents : 0;
+  const price = partner?.billing === 'request' && input.kind !== 'waitlist' ? partner.leadCents : 0;
   const r = await db().execute({
     sql: `INSERT INTO leads (practice_id, account_id, kind, name, email, phone, zip, household, people, age, budget, coverage, timing, times, miles, quoted, message, price_cents, billable, visitor)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -319,7 +319,7 @@ export type NearbyPractice = { id: string; name: string; place: string; phone: s
 export async function practicesForEmployer(e: EmployerRequest, within = 30): Promise<NearbyPractice[]> {
   if (e.lat == null || e.lng == null) return [];
   const dLat = within / 69, dLng = within / (69 * Math.max(0.2, Math.cos(e.lat * Math.PI / 180)));
-  const r = await db().execute({ sql: `SELECT p.id, p.name, p.city, p.state, p.phone, p.lat, p.lng, a.id AS aid, a.name AS aname, a.employer_lead_cents AS price,
+  const r = await db().execute({ sql: `SELECT p.id, p.name, p.city, p.state, p.phone, p.lat, p.lng, a.id AS aid, a.name AS aname, CASE WHEN a.billing = 'request' THEN a.employer_lead_cents ELSE 0 END AS price,
       EXISTS (SELECT 1 FROM leads WHERE employer_id = ? AND practice_id = p.id) AS sent
     FROM practices p LEFT JOIN account_practices ap ON ap.practice_id = p.id LEFT JOIN accounts a ON a.id = ap.account_id AND a.status = 'active'
     WHERE p.status != 'closed' AND p.mode != 'virtual' AND p.lat BETWEEN ? AND ? AND p.lng BETWEEN ? AND ?`,
@@ -331,7 +331,7 @@ export async function practicesForEmployer(e: EmployerRequest, within = 30): Pro
   })).filter(x => x.miles <= within).sort((a, b) => Number(!!b.partner) - Number(!!a.partner) || a.miles - b.miles).slice(0, 25);
 }
 
-/** Sends an employer request to partner practices: each becomes a request in their dashboard, billed at their employer price. */
+/** Sends an employer request to partner practices: each becomes a request in their dashboard (priced if they're billed per request). */
 export async function sendEmployerRequest(id: number, practiceIds: string[]): Promise<string> {
   const e = await getEmployerRequest(id);
   if (!e) return 'That employer request no longer exists.';
@@ -343,7 +343,7 @@ export async function sendEmployerRequest(id: number, practiceIds: string[]): Pr
     if (done.rows.length) { skipped.push(`${p.name} (already sent)`); continue; }
     const miles = p.lat != null && e.lat != null && e.lng != null ? Math.round(distance([e.lat, e.lng], [p.lat, p.lng!]) * 10) / 10 : null;
     const message = `${e.company} is looking for a direct primary care benefit for its staff.\n${employerFacts(e).join('\n')}${e.message ? `\n\n${e.message}` : ''}`;
-    const price = partner.employerLeadCents;
+    const price = partner.billing === 'request' ? partner.employerLeadCents : 0;
     const r = await db().execute({ sql: `INSERT INTO leads (practice_id, account_id, kind, name, email, phone, zip, people, miles, message, employer_id, price_cents, billable)
         VALUES (?, ?, 'employer', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [pid, partner.id, e.contactName, e.email, e.phone, e.zip, e.employees, miles, message, id, price, price > 0 ? 1 : 0] });

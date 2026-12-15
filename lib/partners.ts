@@ -2,14 +2,17 @@ import 'server-only';
 import { db } from './db';
 
 /**
- * Partner practices: practice businesses that get patient requests from DPC Finder and pay per request.
+ * Partner practices: practice businesses that get patient requests from DPC Finder. What they pay is agreed offline:
+ * a flat monthly fee, or a price per request. Neither is shown on the site, and invoices show one total a month.
  * Every listing is shown the same way in search, partner or not; being a partner never changes the order.
  */
 export type Account = {
   id: number; name: string; contactName: string | null; contactEmail: string | null; contactPhone: string | null;
-  status: 'active' | 'suspended'; planCents: number; leadCents: number; employerLeadCents: number; notify: boolean;
+  status: 'active' | 'suspended'; billing: Billing; planCents: number; leadCents: number; employerLeadCents: number; notify: boolean;
   notes: string | null; createdAt: string;
 };
+
+export type Billing = 'flat' | 'request';
 
 export const monthStart = (d = new Date()) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-01 00:00:00`;
 export const thisMonth = () => new Date().toISOString().slice(0, 7);
@@ -25,7 +28,7 @@ export const dollars = (c: number) => '$' + (c / 100).toLocaleString('en-US', { 
 
 const rowToAccount = (r: Record<string, unknown>): Account => ({
   id: Number(r.id), name: String(r.name), contactName: (r.contact_name as string) ?? null, contactEmail: (r.contact_email as string) ?? null,
-  contactPhone: (r.contact_phone as string) ?? null, status: r.status === 'suspended' ? 'suspended' : 'active',
+  contactPhone: (r.contact_phone as string) ?? null, status: r.status === 'suspended' ? 'suspended' : 'active', billing: r.billing === 'request' ? 'request' : 'flat',
   planCents: Number(r.plan_cents ?? 0), leadCents: Number(r.lead_cents ?? 0), employerLeadCents: Number(r.employer_lead_cents ?? 0),
   notify: Number(r.notify ?? 1) === 1, notes: (r.notes as string) ?? null, createdAt: String(r.created_at)
 });
@@ -53,7 +56,7 @@ export async function listAccounts(): Promise<AccountRow[]> {
       (SELECT COUNT(*) FROM leads WHERE account_id = a.id AND status = 'new') AS new_leads,
       (SELECT COUNT(*) FROM events e JOIN account_practices ap ON ap.practice_id = e.practice_id WHERE ap.account_id = a.id AND e.type = 'view' AND e.created_at >= ?) AS views,
       (SELECT COUNT(*) FROM leads WHERE account_id = a.id AND created_at >= ?) AS requests,
-      (SELECT COALESCE(SUM(price_cents), 0) FROM leads WHERE account_id = a.id AND billable = 1 AND status != 'invalid' AND created_at >= ?) AS billed
+      CASE WHEN a.billing = 'request' THEN (SELECT COALESCE(SUM(price_cents), 0) FROM leads WHERE account_id = a.id AND billable = 1 AND status != 'invalid' AND created_at >= ?) ELSE 0 END AS billed
     FROM accounts a ORDER BY a.status = 'active' DESC, a.name`, args: [from, from, from] });
   return r.rows.map(x => ({ ...rowToAccount(x), practices: Number(x.practices), users: Number(x.users), newLeads: Number(x.new_leads),
     month: { views: Number(x.views ?? 0), requests: Number(x.requests ?? 0), billedCents: Number(x.billed ?? 0) + Number(x.plan_cents ?? 0) } }));
@@ -64,12 +67,12 @@ export async function getAccount(id: number): Promise<Account | null> {
 }
 export type AccountInput = Omit<Account, 'id' | 'createdAt'> & { id?: number };
 export async function saveAccount(a: AccountInput): Promise<number> {
-  const vals = [a.name, a.contactName, a.contactEmail, a.contactPhone, a.status, a.planCents, a.leadCents, a.employerLeadCents, a.notify ? 1 : 0, a.notes];
+  const vals = [a.name, a.contactName, a.contactEmail, a.contactPhone, a.status, a.billing, a.planCents, a.leadCents, a.employerLeadCents, a.notify ? 1 : 0, a.notes];
   if (a.id) {
-    await db().execute({ sql: `UPDATE accounts SET name=?, contact_name=?, contact_email=?, contact_phone=?, status=?, plan_cents=?, lead_cents=?, employer_lead_cents=?, notify=?, notes=? WHERE id=?`, args: [...vals, a.id] });
+    await db().execute({ sql: `UPDATE accounts SET name=?, contact_name=?, contact_email=?, contact_phone=?, status=?, billing=?, plan_cents=?, lead_cents=?, employer_lead_cents=?, notify=?, notes=? WHERE id=?`, args: [...vals, a.id] });
     return a.id;
   }
-  const r = await db().execute({ sql: `INSERT INTO accounts (name, contact_name, contact_email, contact_phone, status, plan_cents, lead_cents, employer_lead_cents, notify, notes) VALUES (?,?,?,?,?,?,?,?,?,?)`, args: vals });
+  const r = await db().execute({ sql: `INSERT INTO accounts (name, contact_name, contact_email, contact_phone, status, billing, plan_cents, lead_cents, employer_lead_cents, notify, notes) VALUES (?,?,?,?,?,?,?,?,?,?,?)`, args: vals });
   return Number(r.lastInsertRowid);
 }
 export async function setNotify(id: number, on: boolean) {

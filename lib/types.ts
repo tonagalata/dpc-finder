@@ -40,6 +40,8 @@ export type Practice = {
   services: string[] | null;
   prices: [item: string, price: string][] | null;
   booking: string | null;
+  /** Google Maps place ID, for the link to its Google reviews and the live reviews on its page. */
+  gplace: string | null;
 };
 
 /** 'feature' is a practice asking to become a partner (the name is from when partners paid to be featured). */

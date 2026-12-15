@@ -17,6 +17,7 @@ data/unplaced.json
 NPPES_Data_Dissemination_*/
 NPPES_Data_Dissemination_*.zip
 data/enrich-report.csv
+data/google-match-report.csv
 
 # Scraper output (scripts/full-scrapper.js)
 captured/

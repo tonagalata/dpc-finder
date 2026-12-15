@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { currentClinic } from '@/lib/clinic';
 import { accountReport, dailySeries, listLeads } from '@/lib/leads';
-import { accountPractices, dollars, prevMonth, thisMonth } from '@/lib/partners';
+import { accountPractices, prevMonth, thisMonth } from '@/lib/partners';
 import { monthLabel } from '@/lib/invoices';
 import { DailyChart, LeadsTable, ReportKpis } from '@/components/Dash';
 import { leadStatus } from '@/app/clinic/actions';
@@ -44,7 +44,7 @@ export default async function ClinicHome({ searchParams }: { searchParams: Promi
         <ul className="ask">
           <li>Every listing is ranked the same way in search. Patients find you by distance and price, then ask for an intro call or send a question.</li>
           <li>Before a request reaches you, the patient tells us who would join, their ZIP, when they want to start, their coverage and budget, and sees your price at their age.</li>
-          <li>{account.leadCents ? `Each patient request costs ${dollars(account.leadCents)}` : 'Patient requests are included in your plan'}{account.employerLeadCents ? `, and each employer request ${dollars(account.employerLeadCents)}` : ''}. Waitlist sign-ups are free. Set fake or spam requests to “Spam or fake” and they won’t be billed.</li>
+          <li>Set fake or spam requests to “Spam or fake” so they don’t count toward your report.</li>
           <li>When you’re full, switch off “Taking new patients” on <Link href="/clinic/listing">your listing</Link>, and patients join your waitlist instead.</li>
         </ul></section>
     </>

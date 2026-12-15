@@ -5,6 +5,7 @@ import { Icon, type IconName } from './Icon';
 import { Tags } from './bits';
 import { TrackedLink, type LeadKindChoice } from './Lead';
 import Extras from './Extras';
+import GoogleReviews from './GoogleReviews';
 
 type Props = {
   p: Enriched; age: number; label: string; comparing: boolean;
@@ -73,6 +74,7 @@ export default function Detail({ p, age, label, comparing, onClose, onCompare, o
             : <p className="where">Not posted.</p>}
         </section>
         <Extras p={p} />
+        {p.gplace && <GoogleReviews practiceId={p.id} name={p.name} placeId={p.gplace} />}
         {kv.length > 0 && <section className="sec"><h3>Good to know</h3><div className="kv">{kv.map(([i, k, v]) => <div key={k}><Icon name={i} /><span><b>{k}</b>{v}</span></div>)}</div></section>}
         {p.note && <section className="sec"><h3>From the practice</h3><p className="where">{p.note}</p></section>}
         <section className="sec"><h3>Ask before you join</h3>

@@ -32,14 +32,14 @@ export function rowToPractice(r: Row): Practice {
     status: (['open', 'closed', 'unverified'].includes(String(r.status)) ? r.status : 'unverified') as Practice['status'],
     statusChecked: s(r.status_checked), statusSrc: s(r.status_src), statusNote: s(r.status_note),
     verified: s(r.verified), photos: json<string[]>(r.photos), video: s(r.video), services: json<string[]>(r.services),
-    prices: json<[string, string][]>(r.prices), booking: s(r.booking)
+    prices: json<[string, string][]>(r.prices), booking: s(r.booking), gplace: s(r.gplace) || null
   };
 }
 
 /** Listing fields. Imports and approved submissions write these. */
 const COLS = 'id,name,city,state,zip,addr,lat,lng,phone,web,tiers,start,start_text,other,family,acc,mode,hours,doc,since,ages,talk,disc,note,src,checked,listing,status,status_checked,status_src,status_note';
 /** Plus the extras a verified practice manages itself, which only its dashboard writes. */
-const READ = COLS + ',verified,photos,video,services,prices,booking';
+const READ = COLS + ',verified,photos,video,services,prices,booking,gplace';
 
 /**
  * Practices within roughly `miles` of a point (bounding box), plus virtual practices licensed in `state`
