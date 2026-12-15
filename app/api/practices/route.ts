@@ -1,6 +1,5 @@
 import { practicesNear } from '@/lib/db';
 import { stateAt } from '@/lib/geo';
-import { liveSponsors } from '@/lib/sponsors';
 
 export async function GET(req: Request) {
   const u = new URL(req.url);
@@ -13,11 +12,6 @@ export async function GET(req: Request) {
   const given = (u.searchParams.get('st') || '').toUpperCase();
   const state = /^[A-Z]{2}$/.test(given) ? given : await stateAt(lat, lng);
   const practices = await practicesNear(lat, lng, rad, state);
-  const sponsors = await liveSponsors(practices.filter(p => p.status !== 'closed').map(p => p.id));
-  for (const p of practices) {
-    const s = sponsors.get(p.id);
-    if (s) p.sponsor = { tagline: s.tagline, reach: s.reach };
-  }
-  // Short cache so paused or out-of-budget sponsors drop out quickly.
+  // Short cache so a practice's "taking new patients" switch and listing extras show up quickly.
   return Response.json({ practices, state }, { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } });
 }

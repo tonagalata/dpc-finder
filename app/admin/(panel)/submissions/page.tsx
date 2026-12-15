@@ -66,7 +66,7 @@ export default async function Submissions({ searchParams }: { searchParams: Prom
             </tr>))}</tbody>
         </table></div>
       </>}
-      <p className="where mt">Requests to be featured are under <Link href="/admin/sponsors#requests">Sponsors</Link>.</p>
+      <p className="where mt">Practices asking to become partners are under <Link href="/admin/partners#requests">Partners</Link>.</p>
     </>
   );
 }

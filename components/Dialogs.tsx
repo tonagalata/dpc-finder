@@ -92,14 +92,14 @@ export function SubmitDialog({ kind, practice, onClose }: { kind: Kind | null; p
     } catch (e) { setState('form'); setErr((e as Error).message); }
   }
 
-  const title = kind === 'add' ? 'Add your practice' : kind === 'update' ? 'Update this listing' : kind === 'feature' ? 'Get featured' : 'Report outdated info';
+  const title = kind === 'add' ? 'Add your practice' : kind === 'update' ? 'Update this listing' : kind === 'feature' ? 'Become a partner' : 'Report outdated info';
   return (
     <dialog ref={ref} className="modal sub" aria-labelledby="subH" onClick={backdrop}>
       <div className="mhead"><h2 id="subH">{title}</h2><button className="iconbtn" type="button" onClick={onClose} aria-label="Close"><Icon name="x" /></button></div>
       <div className="mbody">
         {open && state === 'done' ? (
           <div className="done"><Icon name="check" /><h3>{kind === 'report' ? 'Report sent. Thank you.' : kind === 'feature' ? 'Thanks. We’ll be in touch.' : 'Submitted for review'}</h3>
-            <p>{kind === 'feature' ? 'We’ll email you within two business days to set up your featured listing.' : 'A person reviews every submission, usually within a few days.'}</p>
+            <p>{kind === 'feature' ? 'We’ll email you within two business days to verify your listing and set up your dashboard.' : 'A person reviews every submission, usually within a few days.'}</p>
             <div className="mfoot"><button className="btn dark" type="button" onClick={onClose}>Done</button></div></div>
         ) : open && (
           <form onSubmit={submit} noValidate key={`${kind}-${practice?.id}`}>
@@ -112,7 +112,7 @@ export function SubmitDialog({ kind, practice, onClose }: { kind: Kind | null; p
                 <F id="contact" label="Your email (not published)" type="email" ac="email" wide />
               </div>
             </> : kind === 'feature' ? <>
-              <p className="lead">Featured practices appear at the top of results for patients searching nearby, marked “Sponsored”. You set a monthly budget, pay only when a patient clicks, and can pause anytime.</p>
+              <p className="lead">Partners get screened patient requests sent straight to them, a Verified badge, a richer listing and a monthly report. You pay only for requests. Tell us where to reach you and we’ll set it up.</p>
               <div className="grid2">
                 <F id="name" label="Practice name" value={practice?.name} req wide ac="organization" />
                 <F id="street" label="Street address and suite" req wide ac="address-line1" />
@@ -122,7 +122,7 @@ export function SubmitDialog({ kind, practice, onClose }: { kind: Kind | null; p
                 <F id="doctor" label="Your name" wide ac="name" />
                 <F id="contact" label="Email" req type="email" ac="email" />
                 <F id="phone" label="Phone" type="tel" ac="tel" />
-                <F id="details" label="Anything we should know?" area ph="For example: we just opened and have 200 open spots." />
+                <F id="details" label="Anything we should know?" area ph="For example: we just opened and have 200 open spots, and we’d like employer clients too." />
               </div>
             </> : <>
               <p className="lead">{kind === 'add' ? 'Listing is free. Add as much as you can; prices and new-patient status help patients most.' : <>Update the details for <b>{p?.name}</b>. Change anything that’s wrong or missing.</>} A person reviews every submission before it goes live.</p>
@@ -162,9 +162,9 @@ export function PracticeDialog({ open, onClose, onPick }: { open: boolean; onClo
   const { ref, backdrop } = useModal(open, onClose);
   return (
     <dialog ref={ref} className="modal pitch" aria-labelledby="pitchH" onClick={backdrop}>
-      <div className="mhead"><h2 id="pitchH">Get found by patients looking for DPC</h2><button className="iconbtn" type="button" onClick={onClose} aria-label="Close"><Icon name="x" /></button></div>
+      <div className="mhead"><h2 id="pitchH">Get new patients from DPC Finder</h2><button className="iconbtn" type="button" onClick={onClose} aria-label="Close"><Icon name="x" /></button></div>
       <div className="mbody">
-        <p className="lead">People come here ready to join a direct primary care practice. They search by ZIP code, compare monthly prices, and call or message the practices they like.</p>
+        <p className="lead">People come here ready to join a direct primary care practice. They compare prices at their age, then ask for an intro call. Every listing is ranked the same way: nobody can pay to be shown first.</p>
         <div className="plans">
           <section className="plan">
             <h3>Free listing</h3>
@@ -177,18 +177,19 @@ export function PracticeDialog({ open, onClose, onPick }: { open: boolean; onClo
             <button className="btn" type="button" onClick={() => onPick('add')}>Add or claim your listing</button>
           </section>
           <section className="plan hot">
-            <h3>Featured</h3>
-            <p className="cost">Pay per click</p>
+            <h3>Partner</h3>
+            <p className="cost">Pay per request</p>
             <ul>
-              <li><Icon name="check" size="sm" />Top of results for searches near you</li>
-              <li><Icon name="check" size="sm" />Your own tagline and patient messages</li>
-              <li><Icon name="check" size="sm" />Monthly report of views, clicks and calls</li>
-              <li><Icon name="check" size="sm" />Set your budget, pause anytime</li>
+              <li><Icon name="check" size="sm" />Screened requests the moment they’re sent: family size, distance, budget, HSA, start date</li>
+              <li><Icon name="check" size="sm" />Intro-call booking, and a waitlist when you’re full</li>
+              <li><Icon name="check" size="sm" />Monthly report: views, requests, booked calls, new members</li>
+              <li><Icon name="check" size="sm" />Verified badge, photos, video, services and your full price list</li>
+              <li><Icon name="check" size="sm" />Requests from local employers looking for a DPC benefit</li>
             </ul>
-            <button className="btn primary" type="button" onClick={() => onPick('feature')}>Get featured</button>
+            <button className="btn primary" type="button" onClick={() => onPick('feature')}>Become a partner</button>
           </section>
         </div>
-        <p className="fine">Already featured? <a href="/clinic/login">Sign in to your dashboard</a>.</p>
+        <p className="fine">Already a partner? <a href="/clinic/login">Sign in to your dashboard</a>.</p>
       </div>
     </dialog>
   );

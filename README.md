@@ -10,11 +10,12 @@ A search-and-locate directory for **direct primary care (DPC)** practices at **h
 |---|---|
 | `app/page.tsx` | Home: the finder (map, list, filters, compare) |
 | `app/practice/[id]/` | One page per practice, for search engines and sharing |
-| `app/admin/` | Your admin: practice submissions, sponsors, invoices (password protected) |
-| `app/clinic/` | Sponsor clinics' dashboard: clicks, leads, budget, billing |
-| `app/api/` | `practices` (search near a point), `zip/[zip]` (ZIP → map point), `submissions` (add/update/report forms), `track` (sponsored views, clicks, taps), `leads` (Request info) |
-| `components/` | `Finder` (main UI), `MapView`, `Detail`, `Dialogs` (compare, submit) |
-| `lib/` | `db.ts` (Turso queries), `apply.ts` (publishing a submission), `sponsors.ts` (sponsorships, billing rules, stats), `clinic.ts` (clinic logins), `format.ts`, `auth.ts` |
+| `app/admin/` | Your admin: leads, practice submissions, partners, invoices (password protected) |
+| `app/clinic/` | Partner practices' dashboard: monthly report, requests, listing, billing |
+| `app/employers/` | For employers: small businesses ask to be matched with practices |
+| `app/api/` | `practices` (search near a point), `zip/[zip]` (ZIP → map point), `submissions` (add/update/report forms), `track` (listing views and taps on Call, Website, Directions), `leads` (patient requests), `employers` (employer requests) |
+| `components/` | `Finder` (main UI), `MapView`, `Detail`, `Dialogs` (compare, submit), `Lead` (request form), `Extras` (verified listing photos, video, prices) |
+| `lib/` | `db.ts` (Turso queries), `apply.ts` (publishing a submission), `partners.ts` (partner accounts, listing links), `leads.ts` (requests, activity, monthly reports, employer requests), `screening.ts` (the screening questions), `clinic.ts` (clinic logins), `format.ts`, `auth.ts` |
 | `proxy.ts` | Sends signed-out visitors from `/admin` to the sign-in page (Next 16's replacement for middleware) |
 | `db/schema.sql` | Database tables |
 | `scripts/` | `db-setup`, `discover` (find practices nationwide), `check-status` (drop closed ones) |
@@ -69,29 +70,34 @@ Visitors use **Add your practice**, **I run this practice** and **Report outdate
 
 Submissions are limited to 10 an hour per connection, and a hidden field catches most bots.
 
-## Sponsored listings (pay per click)
+## Leads: patient requests, partners and reports
 
-Clinics pay to appear at the top of results, clearly marked **Sponsored**, with a star on their map pin and an optional one-line message. You set each clinic's price per click and monthly budget; you invoice them yourself.
+DPC Finder is a neutral directory that earns from leads. Every listing is ranked the same way (distance, then the filters and sort the visitor picks); nobody can pay to be shown first.
 
-**Selling a sponsorship (in `/admin/sponsors`):**
-1. **New sponsor**: clinic name, contact, price per click, monthly budget, reach (miles) and tagline.
-2. **Link their listing** (search by name). A listing can have only one sponsor.
-3. **Create invite link** for their email and send it to them. The link works once and expires in 14 days; they choose a password and land on their dashboard. The same button sends a password-reset link later.
+**What patients do.** Every open listing has **Book a free intro call** and **Ask a question**, or **Join the waitlist** when the practice says it's full. Before the request is sent, the patient answers a few screening questions: who would join (just me, a couple, a family of N), age, ZIP, when they want to start, current coverage (HSA, high-deductible plan, Medicare…) and monthly budget. The server adds the distance from their ZIP and the monthly fee DPC Finder showed them at their age. A practice reads it as, for example, *Family of 4 · 6 mi away · Wants to start this month · Has an HSA · Saw your $89/mo price*. Answers are remembered on the patient's device, so asking a second practice takes seconds. One request per practice per visitor per day, at most 5 an hour.
 
-**How placement and billing work:**
-- Up to 2 sponsored listings show at the top of a search when the searcher is within the sponsor's reach and the listing matches their filters. A sponsored listing isn't repeated in the regular results.
-- A **paid click** is someone opening the sponsored listing. Not charged: repeat clicks from the same visitor within 24 hours, known bots, and anything past the monthly budget. Once the budget is used up, the listing stops showing as sponsored until next month (it stays in regular results).
-- **Leads** (free to the clinic, shown in both dashboards): "Request info" form submissions, plus taps on Call, Website and Directions from a sponsored listing or the clinic's practice page.
-- Visitors are identified only by a hash that changes daily; no IP addresses are stored.
-- To remove charges for clicks you think are fraudulent, use **Remove charges for suspicious clicks** on the sponsor's page.
+**Where a request goes.**
+- Listing run by an active **partner**: straight to the partner's dashboard (`/clinic/requests`) and, unless they turned it off, an email to everyone on the account, with Reply-To set to the patient. If the partner set a booking link (Calendly and the like), the patient is offered it right after requesting an intro call.
+- Any other listing: it waits under **Leads** in `/admin` (`ADMIN_NOTIFY_EMAIL` gets a heads-up). Send it to the practice with the prefilled email; it also pitches becoming a partner. **Unclaimed listings people asked about this month** is your sales list.
 
-**Invoicing (in `/admin/invoices`):** at the start of each month, **Create invoices for every sponsor** for the previous month, send the bills from your own tool (QuickBooks, Wave, Stripe Invoicing…), then **Mark sent** and **Mark paid**. Clinics see the same status on their Billing page.
+**Employers (`/employers`).** Small businesses describe their team (size, ZIP, who it covers, budget, timing, what they offer today). Under **Leads → Employer requests**, tick 2–3 partner practices nearby (listed within 30 miles, partners first) and send. Each becomes an employer request in that partner's dashboard.
 
-**Clinic dashboard (`/clinic`):** this month's spend against budget, paid clicks, views and click-through rate, leads and cost per lead, a 30-day chart, a patient-request inbox with status (new, contacted, closed), pause/resume, monthly budget, tagline and invoices. Only you can change the price per click and reach, or lift a suspension.
+**Partners (`/admin/partners`).** A partner is a practice business that pays per request. For each one you set a price per patient request, a price per employer request (the new-partner form starts at $25 and $200) and an optional flat monthly plan. Waitlist sign-ups are always free. Practices ask to become partners from **For practices → Become a partner**; their requests show at the top of the Partners page.
+1. **Set up partner** (from a request, or **New partner**), with the prices you agreed.
+2. **Link their listing.** Linking marks it **Verified** and routes its requests to them. Only link a practice you've confirmed runs it.
+3. **Create invite link** and send it. The link works once and expires in 14 days.
 
-Request-info leads appear in the dashboard only; there are no email alerts yet. To add them later, connect an email service (such as Resend) in `app/api/leads/route.ts`.
+**Partner dashboard (`/clinic`).**
+- **Report**: listing views, requests (intro calls, questions, employers), booked intro calls and new members, calls, website visits and directions, compared with the month before, for any of the last 6 months, plus a 30-day chart. Each person is counted once a day; bots aren't counted; no IP addresses are stored.
+- **Requests**: the inbox, with a status for each: New, Contacted, Intro call booked, Joined, Not a fit, Spam or fake. Booked and Joined feed the report. Spam or fake requests aren't billed.
+- **Your listing**: changes that go live straight away because the listing is verified as theirs: taking new patients (or full, with a waitlist), an About text, up to 8 photos (links to images on their own site), a YouTube or Vimeo video, services included, a member price list ("Lipid panel: $8") and a booking link. Prices by age, hours and address still go through review.
+- **Billing**: their prices, this month so far, invoices.
 
-Sponsored placements are labeled as ads, as US advertising rules (FTC) require. Keep taglines factual.
+**Monthly reports.** Early each month, on Partners, use **Email monthly reports to every partner** for last month (or **Email report** on one partner). Each report says how many people viewed the listing, asked to hear from them, booked a call and joined, with the change on the month before. A month is never sent twice unless you tick "Send again". Reports and request emails need email set up (see `.env.example`).
+
+**Invoicing (`/admin/invoices`).** At the start of each month, **Create drafts for every partner** for last month: the plan (if any) plus every billable request delivered that month, grouped by price. On a partner's page you can stop billing a single request (**Don't bill**), then refresh the draft. Send the bills, then **Mark sent** and **Mark paid**. Partners see the same status under Billing.
+
+**Upgrading from sponsored listings.** `npm run db:setup` moves the old data over: sponsored clicks become listing views (impressions are dropped), Request-info messages become questions, paused sponsors become active partners, and their linked listings become Verified. Request prices start at $0 for existing accounts, so nothing is billed until you set each partner's prices.
 
 ## Growing the list nationwide
 

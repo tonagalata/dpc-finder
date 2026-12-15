@@ -82,7 +82,7 @@ export async function applyWithId(sub: Submission, opts: ApplyOptions = {}): Pro
   }
 
   if (sub.kind === 'feature') {
-    return { result: 'Featured-listing request noted. Set up the account under Sponsors.', id: null };
+    return { result: 'Partner request noted. Set up the account under Partners.', id: null };
   }
   if (sub.kind === 'report') {
     if (!existing) throw new Error('The listing this report is about no longer exists.');
@@ -106,7 +106,8 @@ export async function applyWithId(sub: Submission, opts: ApplyOptions = {}): Pro
     start: null, startText: 'Not posted', other: 'Not posted', family: 'Not posted', acc: null, mode: 'in',
     hours: 'Not posted', doc: 'Not posted', since: null, ages: 'Not posted', talk: 'Not posted', disc: 'Not posted',
     note: null, src: 'Practice submission', checked: month(), listing: 'basic', status: 'open',
-    statusChecked: month(), statusSrc: 'Practice submission, reviewed', statusNote: null
+    statusChecked: month(), statusSrc: 'Practice submission, reviewed', statusNote: null,
+    verified: null, photos: null, video: null, services: null, prices: null, booking: null
   };
 
   if (raw.name) p.name = raw.name.trim();

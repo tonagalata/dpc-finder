@@ -7,8 +7,8 @@ import { breadcrumbLd } from '@/components/Places';
 import { directionsUrl, money, notPosted, telHref, tierLabel } from '@/lib/format';
 import { Icon } from '@/components/Icon';
 import { SiteFooter, SiteHeader } from '@/components/Site';
-import { LeadButton, TrackedLink } from '@/components/Lead';
-import { sponsorOf } from '@/lib/sponsors';
+import { LeadButtons, TrackedLink, ViewBeacon } from '@/components/Lead';
+import Extras from '@/components/Extras';
 
 export const revalidate = 3600;
 
@@ -37,8 +37,8 @@ export default async function PracticePage({ params }: Params) {
   const p = await getPractice((await params).id);
   if (!p) notFound();
   const st = stateName(p.state);
-  const [sponsored, cityN] = await Promise.all([sponsorOf(p.id), st && p.mode !== 'virtual' && p.city ? cityPracticeCount(p.state!, p.city) : 0]);
-  const sp = p.status !== 'closed' && !!sponsored;
+  const cityN = st && p.mode !== 'virtual' && p.city ? await cityPracticeCount(p.state!, p.city) : 0;
+  const open = p.status !== 'closed';
   const hasCity = !!st && cityN >= CITY_MIN;
   const crumbs: [string, string][] = [['Direct primary care', '/direct-primary-care'],
     ...(st ? [[st, statePath(p.state!)] as [string, string]] : []),
@@ -69,29 +69,33 @@ export default async function PracticePage({ params }: Params) {
           {st ? <Link href={statePath(p.state!)}>{st}</Link> : <Link href="/direct-primary-care">All states</Link>}
           {hasCity && <Link href={cityPath(p.state!, p.city)}>{niceCity([p.city])}</Link>}
         </nav>
+        <ViewBeacon practiceId={p.id} />
         <h1>{p.name}</h1>
+        {p.verified && <p className="tags"><span className="tag ver" title="The practice confirmed it runs this listing and keeps it up to date"><Icon name="check" size="sm" />Verified by the practice</span></p>}
         <p className="where">{p.mode === 'virtual' ? 'Virtual direct primary care' : p.addr}</p>
         {p.status === 'closed' && <div className="alert"><b>This practice has closed.</b> {p.statusNote} <Link href="/find">Find another practice nearby.</Link></div>}
-        {p.status === 'unverified' && <div className="alert"><b>{p.listing === 'basic' ? 'New listing.' : 'Check it’s still open.'}</b> {p.listing === 'basic' ? 'We found this practice in public records and haven’t checked its prices or details yet. Call to confirm it offers direct primary care.' : p.statusNote}</div>}
+        {p.status === 'unverified' && !p.verified && <div className="alert"><b>{p.listing === 'basic' ? 'New listing.' : 'Check it’s still open.'}</b> {p.listing === 'basic' ? 'We found this practice in public records and haven’t checked its prices or details yet. Call to confirm it offers direct primary care.' : p.statusNote}</div>}
         <div className="hero">
           {price ? <div className="big"><b>{price.split(' ')[0]}</b><span>{price.split(' ').slice(1).join(' ')}</span></div>
             : <div className="big"><b style={{ fontSize: 28 }}>Call for price</b></div>}
-          {p.acc != null && <p>{p.acc ? 'Taking new patients.' : 'Not taking new patients right now.'}</p>}
+          {p.acc != null && <p>{p.acc ? 'Taking new patients.' : 'Not taking new patients right now. Join the waitlist to hear when a spot opens.'}</p>}
         </div>
         <div className="actions">
-          {p.phone && <TrackedLink practiceId={p.id} type="call" sponsored={sp} className="btn primary" href={telHref(p.phone)}><Icon name="phone" />Call {p.phone}</TrackedLink>}
-          {sp && <LeadButton practice={{ id: p.id, name: p.name }} />}
-          {p.web && <TrackedLink practiceId={p.id} type="website" sponsored={sp} className="btn" href={p.web} target="_blank" rel="noopener"><Icon name="web" />Website</TrackedLink>}
-          {p.lat != null && <TrackedLink practiceId={p.id} type="directions" sponsored={sp} className="btn" href={directionsUrl(p)} target="_blank" rel="noopener"><Icon name="dir" />Directions</TrackedLink>}
+          {open && <LeadButtons practice={{ id: p.id, name: p.name, acc: p.acc, booking: p.booking }} />}
+          {p.phone && <TrackedLink practiceId={p.id} type="call" className="btn" href={telHref(p.phone)}><Icon name="phone" />Call {p.phone}</TrackedLink>}
+          {p.web && <TrackedLink practiceId={p.id} type="website" className="btn" href={p.web} target="_blank" rel="noopener"><Icon name="web" />Website</TrackedLink>}
+          {p.lat != null && <TrackedLink practiceId={p.id} type="directions" className="btn" href={directionsUrl(p)} target="_blank" rel="noopener"><Icon name="dir" />Directions</TrackedLink>}
           <Link className="btn dark" href={`/find?p=${p.id}`}><Icon name="map" />See it on the map with your price</Link>
         </div>
+        {open && <p className="reqnote">Your request goes only to this practice. It’s free, and you don’t have to join.</p>}
         {p.tiers && <section className="sec"><h2>Monthly fee by age</h2><div className="tiers">{p.tiers.map(t => <div key={t.join()} className="tier"><span>{tierLabel(t)}</span><span>${t[2]}/mo</span></div>)}</div></section>}
+        <Extras p={p} H="h2" />
         {facts.length > 0 && <section className="sec"><h2>Good to know</h2><dl className="facts2">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>}
         {p.note && <section className="sec"><h2>From the practice</h2><p>{p.note}</p></section>}
         <section className="sec"><h2>What direct primary care covers</h2>
           <p>A DPC membership covers primary care from your own doctor for a flat monthly fee, with no insurance billing. It doesn’t cover the ER, hospital stays, surgery, specialists or imaging, and it doesn’t count as health insurance, so most members pair it with an insurance plan.</p></section>
         <p className="more-guides">New to direct primary care? Read <Link href="/blog/what-is-direct-primary-care">what DPC covers</Link> and <Link href="/blog/direct-primary-care-cost">what it costs by age</Link>.</p>
-        <p className="src">Details from {p.src}{p.checked ? `, checked ${p.checked}` : ''}.{p.status === 'open' && p.statusChecked ? ` Confirmed open ${p.statusChecked}.` : ''} Run this practice? <Link href={`/find?p=${p.id}`}>Update the listing</Link>.</p>
+        <p className="src">Details from {p.src}{p.checked ? `, checked ${p.checked}` : ''}.{p.status === 'open' && p.statusChecked ? ` Confirmed open ${p.statusChecked}.` : ''}{p.verified ? ` Verified by the practice ${p.verified.slice(0, 7)}.` : <> Run this practice? <Link href={`/find?p=${p.id}`}>Update the listing</Link>.</>}</p>
       </main>
       <SiteFooter />
     </div>

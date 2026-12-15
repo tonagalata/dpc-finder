@@ -39,8 +39,10 @@ export default function Terms() {
         <h2>Information is not medical advice</h2>
         <p>Listings show what practices publish and may be out of date or incomplete. Prices and availability change; confirm the details with a practice before you join. Nothing on this site is medical, legal or financial advice. Direct primary care is not health insurance.</p>
 
-        <h2>Sponsored listings</h2>
-        <p>Some practices pay to be featured. Those placements are always labeled “Sponsored.” Paying does not change the information we show about a practice.</p>
+        <h2>How DPC Finder is paid</h2>
+        <p>Searching is free. Some practices, called partners, pay DPC Finder for the requests patients and employers send them through the site. No practice can pay to be ranked higher, and paying does not change the information we show about a practice. A “Verified” badge means the practice confirmed it runs the listing; it isn’t an endorsement.</p>
+        <h2>Requests you send to a practice</h2>
+        <p>When you ask a practice for an intro call, ask a question or join a waitlist, your answers and contact details go to that practice only. If the practice isn’t a partner, we pass your request on to it by email. We don’t sell your details or send them to other practices. Employer requests are shared only with the practices we introduce you to.</p>
 
         <h2>Practices</h2>
         <p>Practices can ask us to add, correct or remove their listing at any time through the site. By sending us information, you confirm it is accurate and that you may share it.</p>

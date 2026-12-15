@@ -1,6 +1,6 @@
 import { Wordmark } from './Icon';
 import { dateLabel, isOverdue, lineCents, type InvoiceFull } from '@/lib/invoices';
-import { dollars } from '@/lib/sponsors';
+import { dollars } from '@/lib/partners';
 import { addressOf } from '@/lib/email';
 
 const money = (c: number) => (c < 0 ? '−' + dollars(-c) : dollars(c));

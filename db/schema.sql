@@ -35,6 +35,13 @@ CREATE TABLE IF NOT EXISTS practices (
   osm TEXT,
   taxonomy TEXT,
   confidence TEXT,
+  -- Listing extras a partner practice manages from its dashboard. Imports and submissions never touch them.
+  verified TEXT,           -- date the practice confirmed it runs this listing (shows a Verified badge)
+  photos TEXT,             -- JSON: ["https://…", …]
+  video TEXT,              -- YouTube or Vimeo link
+  services TEXT,           -- JSON: ["Same-day visits", …]
+  prices TEXT,             -- JSON: [["Lipid panel", "$8"], …]
+  booking TEXT,            -- link to book an intro call (Calendly and the like)
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -58,19 +65,20 @@ CREATE TABLE IF NOT EXISTS submissions (
 CREATE INDEX IF NOT EXISTS submissions_status ON submissions (status, created_at);
 CREATE INDEX IF NOT EXISTS submissions_ip ON submissions (ip_hash, created_at);
 
--- ---------- Sponsorships ----------
--- A sponsor account is a clinic business that pays per click. It can sponsor one or more practice listings.
+-- ---------- Partner practices ----------
+-- A partner account is a practice business that receives patient requests (leads) and pays per request.
+-- It can manage one or more practice listings.
 CREATE TABLE IF NOT EXISTS accounts (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
   contact_name TEXT,
   contact_email TEXT,
   contact_phone TEXT,
-  status TEXT NOT NULL DEFAULT 'active',     -- 'active' | 'paused' (by clinic) | 'suspended' (by admin)
-  cpc_cents INTEGER NOT NULL DEFAULT 300,    -- price per billable click, set by admin
-  budget_cents INTEGER NOT NULL DEFAULT 30000, -- monthly cap; ads stop when reached
-  reach_miles INTEGER NOT NULL DEFAULT 25,   -- show as sponsored to searches within this distance
-  tagline TEXT,                              -- short line shown on the sponsored result
+  status TEXT NOT NULL DEFAULT 'active',     -- 'active' | 'suspended' (requests go to the admin instead, nothing is billed)
+  plan_cents INTEGER NOT NULL DEFAULT 0,     -- flat monthly fee, if any
+  lead_cents INTEGER NOT NULL DEFAULT 0,     -- price of each patient request (info or intro call; waitlist sign-ups are free)
+  employer_lead_cents INTEGER NOT NULL DEFAULT 0, -- price of each employer request sent to them
+  notify INTEGER NOT NULL DEFAULT 1,         -- email the account when a request arrives
   notes TEXT,                                -- admin-only
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -98,46 +106,95 @@ CREATE TABLE IF NOT EXISTS sessions (
   expires TEXT NOT NULL
 );
 
--- Impressions, clicks and lead taps on sponsored listings
+-- What visitors do on every listing, for the practices' monthly reports. Partner or not.
 CREATE TABLE IF NOT EXISTS events (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  account_id INTEGER NOT NULL,
   practice_id TEXT NOT NULL,
-  type TEXT NOT NULL,          -- 'impression' | 'click' | 'call' | 'website' | 'directions' | 'lead'
-  billable INTEGER NOT NULL DEFAULT 0,
-  cost_cents INTEGER NOT NULL DEFAULT 0,
+  type TEXT NOT NULL,          -- 'view' | 'call' | 'website' | 'directions' | 'booking'
   visitor TEXT,                -- daily-rotating hash; never a raw IP
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
-CREATE INDEX IF NOT EXISTS events_account_time ON events (account_id, created_at);
+CREATE INDEX IF NOT EXISTS events_practice_time ON events (practice_id, created_at);
 CREATE INDEX IF NOT EXISTS events_dedupe ON events (practice_id, visitor, type, created_at);
 
+-- Screened requests from patients (and employer requests routed to a practice).
 CREATE TABLE IF NOT EXISTS leads (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  account_id INTEGER NOT NULL,
   practice_id TEXT NOT NULL,
+  account_id INTEGER,          -- the partner it was delivered to; NULL when the listing has no partner (the admin passes it on)
+  kind TEXT NOT NULL DEFAULT 'info', -- 'info' | 'call' (intro call) | 'waitlist' | 'employer'
   name TEXT NOT NULL,
   email TEXT,
   phone TEXT,
+  zip TEXT,
+  household TEXT,              -- 'me' | 'couple' | 'family'
+  people INTEGER,
+  age INTEGER,
+  budget TEXT,
+  coverage TEXT,
+  timing TEXT,
+  times TEXT,                  -- best times for an intro call
+  miles REAL,                  -- from their ZIP to the practice
+  quoted INTEGER,              -- the monthly fee DPC Finder showed them, at their age
   message TEXT,
-  status TEXT NOT NULL DEFAULT 'new',   -- 'new' | 'contacted' | 'closed'
+  employer_id INTEGER,         -- employer_requests.id for employer leads
+  status TEXT NOT NULL DEFAULT 'new', -- 'new' | 'contacted' | 'booked' | 'joined' | 'closed' | 'invalid'
+  price_cents INTEGER NOT NULL DEFAULT 0,
+  billable INTEGER NOT NULL DEFAULT 0,
+  forwarded_to TEXT,           -- unclaimed listings: where the admin sent it
+  forwarded_at TEXT,
+  visitor TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT
+);
+CREATE INDEX IF NOT EXISTS leads_account_time ON leads (account_id, created_at);
+CREATE INDEX IF NOT EXISTS leads_practice_time ON leads (practice_id, created_at);
+CREATE INDEX IF NOT EXISTS leads_visitor ON leads (visitor, created_at);
+
+-- Small businesses looking for a DPC benefit for their staff (/employers).
+CREATE TABLE IF NOT EXISTS employer_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  company TEXT NOT NULL,
+  contact_name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  phone TEXT,
+  zip TEXT NOT NULL,
+  lat REAL,
+  lng REAL,
+  state TEXT,
+  employees INTEGER,
+  covered TEXT,                -- 'employees' | 'families'
+  budget TEXT,
+  timing TEXT,
+  current TEXT,                -- what they offer today
+  message TEXT,
+  status TEXT NOT NULL DEFAULT 'new', -- 'new' | 'sent' | 'closed'
   visitor TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
-CREATE INDEX IF NOT EXISTS leads_account ON leads (account_id, created_at);
+CREATE INDEX IF NOT EXISTS employer_requests_status ON employer_requests (status, created_at);
 
--- An invoice is either the monthly bill for a sponsor's paid clicks (month is set) or one you write by hand.
+-- Monthly reports emailed to partners, so a month is never sent twice by accident.
+CREATE TABLE IF NOT EXISTS reports (
+  account_id INTEGER NOT NULL,
+  month TEXT NOT NULL,
+  sent_to TEXT,
+  sent_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (account_id, month)
+);
+
+-- An invoice is either a partner's monthly bill for requests (month is set) or one you write by hand.
 CREATE TABLE IF NOT EXISTS invoices (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   number TEXT NOT NULL UNIQUE,         -- DPC-2026-0001
-  account_id INTEGER,                  -- the sponsor billed, if any
-  month TEXT,                          -- 'YYYY-MM' for monthly click invoices
+  account_id INTEGER,                  -- the partner billed, if any
+  month TEXT,                          -- 'YYYY-MM' for monthly request invoices
   bill_name TEXT NOT NULL,
   bill_email TEXT,
   bill_address TEXT,
   issued_on TEXT NOT NULL,             -- YYYY-MM-DD
   due_on TEXT NOT NULL,
-  clicks INTEGER NOT NULL DEFAULT 0,
+  clicks INTEGER NOT NULL DEFAULT 0,   -- monthly invoices: number of billed requests (named for the old pay-per-click model)
   amount_cents INTEGER NOT NULL DEFAULT 0, -- total of the line items
   status TEXT NOT NULL DEFAULT 'open', -- 'open' (draft) | 'sent' | 'paid' | 'void'
   notes TEXT,                          -- shown on the invoice

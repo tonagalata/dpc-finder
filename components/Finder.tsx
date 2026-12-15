@@ -7,7 +7,7 @@ import { Icon, Wordmark } from './Icon';
 import { Tags } from './bits';
 import Detail from './Detail';
 import { CompareDialog, PracticeDialog, SubmitDialog } from './Dialogs';
-import { LeadDialog } from './Lead';
+import { LeadDialog, type LeadKindChoice } from './Lead';
 import { track } from '@/lib/track';
 
 const MapView = dynamic(() => import('./MapView'), { ssr: false, loading: () => <div id="map" /> });
@@ -44,8 +44,7 @@ export default function Finder({ stats, initial, start = {} }: { stats: { total:
   const [zipText, setZipText] = useState('');
   const [locating, setLocating] = useState(false);
   const cache = useRef(new Map<string, Practice>());
-  const [lead, setLead] = useState<Practice | null>(null);
-  const seen = useRef(new Set<string>());
+  const [lead, setLead] = useState<{ p: Practice; kind: LeadKindChoice } | null>(null);
   const [points, setPoints] = useState<Point[]>([]);
   const [pendingDetail, setPendingDetail] = useState<string | null>(null);
 
@@ -94,17 +93,12 @@ export default function Finder({ stats, initial, start = {} }: { stats: { total:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [originKey]);
 
-  const { rows, sponsored, hidden, closedN, unconf } = useMemo(() => {
-    if (!S.origin || !data) return { rows: [] as Enriched[], sponsored: [] as Enriched[], hidden: 0, closedN: 0, unconf: 0 };
+  // Every practice is ranked the same way. Nobody pays to be shown first.
+  const { rows, hidden, closedN, unconf } = useMemo(() => {
+    if (!S.origin || !data) return { rows: [] as Enriched[], hidden: 0, closedN: 0, unconf: 0 };
     let hidden = 0, closedN = 0, unconf = 0;
     const all = data.map(p => enrich(p, S.age, S.origin));
-    // Up to two sponsored listings: within the sponsor's reach and matching the visitor's filters.
-    const sponsored = all.filter(p => p.sponsor && p.status !== 'closed' && p.f !== 'na' && (p.d == null || p.d <= p.sponsor.reach) &&
-      (S.mode === 'all' || p.mode === S.mode) && (!S.acc || p.acc === true) && (p.f == null ? S.unk : p.f <= S.max))
-      .sort((a, b) => (a.d ?? 999) - (b.d ?? 999)).slice(0, 2);
-    const spIds = new Set(sponsored.map(p => p.id));
     const rows = all.filter(p => {
-      if (spIds.has(p.id)) return false;
       if (p.d != null && p.d > S.rad) return false;
       if (p.status === 'closed') { closedN++; return false; }
       if (S.mode !== 'all' && p.mode !== S.mode) return false;
@@ -118,10 +112,10 @@ export default function Finder({ stats, initial, start = {} }: { stats: { total:
     // Practices that post a price come before "Call for price" ones; within each group, the chosen order applies.
     const unpriced = (p: Enriched) => (typeof p.f === 'number' ? 0 : 1);
     rows.sort((a, b) => unpriced(a) - unpriced(b) || k(a) - k(b) || ((a.d ?? 999) - (b.d ?? 999)));
-    return { rows, sponsored, hidden, closedN, unconf };
+    return { rows, hidden, closedN, unconf };
   }, [data, S.origin, S.age, S.rad, S.mode, S.acc, S.unk, S.max, S.sort]);
 
-  const shown = useMemo(() => [...sponsored, ...rows], [sponsored, rows]);
+  const shown = rows;
   const detailP = useMemo(() => {
     if (!detail) return null;
     const hit = shown.find(r => r.id === detail);
@@ -129,13 +123,8 @@ export default function Finder({ stats, initial, start = {} }: { stats: { total:
     return hit ?? (base ? enrich(base, S.age, S.origin) : null);
   }, [detail, shown, S.age, S.origin]);
 
-  // Count each sponsored listing once per search area as an impression.
-  useEffect(() => {
-    if (!S.origin) return;
-    const fresh = sponsored.filter(p => !seen.current.has(p.id + originKey));
-    fresh.forEach(p => seen.current.add(p.id + originKey));
-    track(fresh.map(p => ({ type: 'impression' as const, practiceId: p.id })));
-  }, [sponsored, originKey, S.origin]);
+  // A listing opened here counts as a view in the practice's monthly report.
+  useEffect(() => { if (detail) track([{ type: 'view', practiceId: detail }]); }, [detail]);
   const cmpItems = useMemo(() => S.cmp.map(id => cache.current.get(id)).filter((p): p is Practice => !!p).map(p => enrich(p, S.age, S.origin)), [S.cmp, S.age, S.origin, data]);
 
   /* ---------- actions ---------- */
@@ -154,9 +143,9 @@ export default function Finder({ stats, initial, start = {} }: { stats: { total:
   });
   const openDetail = (id: string) => {
     setDetail(id); setPop(null);
-    if (sponsored.some(p => p.id === id)) track([{ type: 'click', practiceId: id }]);
   };
   const closeDetail = () => setDetail(null);
+  const closeLead = useCallback(() => setLead(null), []);
 
   async function lookupZip(zip: string) {
     try {
@@ -200,14 +189,14 @@ export default function Finder({ stats, initial, start = {} }: { stats: { total:
     return bins;
   }, [data, S.origin, S.age, S.rad]);
   const top = Math.max(1, ...priceBins.map(b => b[1]));
-  const item = (p: Enriched, sp: boolean) => {
+  const item = (p: Enriched) => {
     const num = typeof p.f === 'number', on = S.cmp.includes(p.id);
     return (
-      <li key={p.id} className={`item${p.id === hot ? ' hot' : ''}${sp ? ' sponsored' : ''}`} tabIndex={0} aria-label={sp ? `Sponsored: ${p.name}` : p.name}
+      <li key={p.id} className={`item${p.id === hot ? ' hot' : ''}`} tabIndex={0} aria-label={p.name}
         onClick={e => { if (!(e.target as Element).closest('button')) openDetail(p.id); }}
         onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); openDetail(p.id); } }}
         onMouseEnter={() => setHot(p.id)}>
-        <div><h2>{p.name}</h2>{sp && p.sponsor?.tagline && <p className="tagline">{p.sponsor.tagline}</p>}<div className="where">{p.city}, {p.d == null ? 'virtual' : `${p.d.toFixed(1)} mi away`}</div></div>
+        <div><h2>{p.name}</h2><div className="where">{p.city}, {p.d == null ? 'virtual' : `${p.d.toFixed(1)} mi away`}</div></div>
         <div className={`price${num ? '' : ' call'}`}>{num ? <><b>${p.f}</b><span>per month</span></> : <b>Call for price</b>}</div>
         <Tags p={p} />
         <div className="line2">
@@ -218,8 +207,8 @@ export default function Finder({ stats, initial, start = {} }: { stats: { total:
       </li>
     );
   };
-  const n = rows.length + sponsored.length;
-  const nVirtual = [...sponsored, ...rows].filter(p => p.d == null).length, nNear = n - nVirtual;
+  const n = rows.length;
+  const nVirtual = rows.filter(p => p.d == null).length, nNear = n - nVirtual;
   const where = nVirtual && S.mode !== 'virtual' ? ` ${nNear} within ${S.rad} miles, ${nVirtual} virtual${S.st ? ` (licensed in ${S.st})` : ''}.` : S.mode === 'virtual' ? '' : ` Within ${S.rad} miles.`;
   const showUnconf = <button className="linkbtn" type="button" onClick={() => set({ acc: false })}>Show them</button>;
 
@@ -285,17 +274,10 @@ export default function Finder({ stats, initial, start = {} }: { stats: { total:
             : !n ? (
               <li className="empty"><h2>Nothing matches yet</h2><p>{S.acc && unconf ? `${unconf} nearby ${unconf === 1 ? 'practice hasn’t' : 'practices haven’t'} said whether they’re taking new patients. Turn off “Taking new patients” to see them, then call to check.` : 'Widen the distance, raise the price limit, or show practices that don’t post prices.'}</p>
                 <button className="btn dark" type="button" onClick={() => set({ rad: 100, max: 150, acc: false, unk: true, mode: 'all' }, true)}>Reset filters</button></li>
-            ) : <>
-              {sponsored.length > 0 && (
-                <li className="spgroup" aria-label={`Sponsored ${sponsored.length === 1 ? 'listing' : 'listings'}`}>
-                  <div className="sphead"><span className="spon">Sponsored</span><span className="spwhy">Paid placement, nearby and matching your filters</span></div>
-                  <ol>{sponsored.map(p => item(p, true))}</ol>
-                </li>)}
-              {rows.map(p => item(p, false))}
-            </>}
+            ) : rows.map(item)}
           </ol>
           <footer className="foot">
-            <p className="addline">Run a direct primary care practice? <button className="linkbtn" type="button" onClick={() => setPitch(true)}>Get found by new patients</button>: listing is free, or get featured at the top of local searches.</p>
+            <p className="addline">Run a direct primary care practice? <button className="linkbtn" type="button" onClick={() => setPitch(true)}>Get found by new patients</button>: listing is free. Hiring for a small business? <a href="/employers">Find DPC for your team</a>.</p>
             <p><strong>DPC isn’t insurance.</strong> It covers primary care only, not the ER, hospital stays, surgery, specialists or imaging, and it doesn’t count as coverage for special enrollment. Most members pair it with an insurance plan.</p>
             <p>New to DPC? Read <a href="/blog/what-is-direct-primary-care">what it covers</a>, <a href="/blog/direct-primary-care-cost">what it costs by age</a> and <a href="/blog">more guides</a>.</p>
             <p>Listings come from public records (the NPI Registry and OpenStreetMap), public directory listings, practice websites and the practices themselves. Listings marked “details not checked yet” were found automatically. Confirm prices before you join.</p>
@@ -306,12 +288,12 @@ export default function Finder({ stats, initial, start = {} }: { stats: { total:
           <aside className="drawer" aria-label="Practice details">
             <Detail p={detailP} age={S.age} label={S.label} comparing={S.cmp.includes(detailP.id)}
               onClose={closeDetail} onCompare={() => toggleCmp(detailP.id)} onShare={() => share(detailP)}
-              onSubmit={kind => setSubmit({ kind, p: detailP })} onLead={() => setLead(detailP)} />
+              onSubmit={kind => setSubmit({ kind, p: detailP })} onLead={kind => setLead({ p: detailP, kind })} />
           </aside>
         )}
 
         <section className="mapw" aria-label="Map">
-          {ready && <MapView origin={S.origin} rad={S.rad} rows={shown} sponsoredIds={sponsored.map(p => p.id)} points={points}
+          {ready && <MapView origin={S.origin} rad={S.rad} rows={shown} points={points}
             onDot={pt => { setZipText(''); set({ origin: [pt[1], pt[2]], label: pt[3] || "this practice", zip: '', st: '' }, true); setPendingDetail(pt[0]); }} selected={detail} hot={hot} fitKey={fitKey} visible={view === 'map'}
             onPick={id => { openDetail(id); }} onHot={setHot} />}
         </section>
@@ -331,7 +313,7 @@ export default function Finder({ stats, initial, start = {} }: { stats: { total:
       <CompareDialog open={cmpOpen} items={cmpItems} age={S.age} onClose={() => setCmpOpen(false)} />
       <PracticeDialog open={pitch} onClose={() => setPitch(false)} onPick={kind => { setPitch(false); setSubmit({ kind, p: null }); }} />
       <SubmitDialog kind={submit?.kind ?? null} practice={submit?.p ?? null} onClose={() => setSubmit(null)} />
-      <LeadDialog practice={lead} onClose={() => setLead(null)} />
+      <LeadDialog practice={lead?.p ?? null} kind={lead?.kind} prefill={{ zip: S.zip || undefined, age: S.age }} onClose={closeLead} />
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );

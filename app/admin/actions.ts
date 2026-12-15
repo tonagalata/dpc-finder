@@ -27,7 +27,7 @@ export async function approve(form: FormData) {
   const goNext = form.get('next') === '1';
   const sub = await getSubmission(id);
   if (!sub || sub.status !== 'pending') back('That submission was already handled.');
-  if (sub!.kind === 'feature') redirect(`/admin/sponsors/new?request=${id}`);
+  if (sub!.kind === 'feature') redirect(`/admin/partners/new?request=${id}`);
   const edited = String(form.get('data') || '').trim();
   if (edited) {
     try { sub!.data = JSON.parse(edited) as SubmissionData; } catch { redirect(`/admin/submissions/${id}?msg=${encodeURIComponent('The edited details aren’t valid JSON.')}`); }

@@ -20,7 +20,7 @@ const FAQ: [string, string][] = [
   ['How much does it cost?', 'It depends on your age and the practice. Among practices that post prices, the typical adult membership at 45 is $89 a month, and children’s memberships are often around $50.'],
   ['Do I still need insurance?', 'Almost everyone should keep insurance. DPC covers everyday primary care, not emergencies, hospital stays, surgery or specialists. Many members pair it with a lower-cost, high-deductible plan.'],
   ['Can I pay with an HSA?', 'Yes. Since January 2026, people with a health savings account can pay qualifying DPC fees from it, up to $150 a month for one person or $300 for a family.'],
-  ['Does it cost anything to use DPC Finder?', 'No. Searching is free and you don’t need an account. Practices list for free too; some pay to be featured, and those placements are always labeled “Sponsored.”']
+  ['Does it cost anything to use DPC Finder?', 'No. Searching is free and you don’t need an account. Practices list for free too. Some pay DPC Finder when patients send them a request, but no practice can pay to be shown first.']
 ];
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
@@ -121,12 +121,21 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
           <Link className="btn dark" href="/find">Start a search</Link>
         </section>
 
+        <section className="hsec employers" aria-labelledby="emp-h">
+          <div>
+            <h2 id="emp-h">Looking for a health benefit for your team?</h2>
+            <p>Small businesses offer direct primary care to give employees a doctor they can text, for one predictable cost per person. Tell us about your team and we’ll introduce you to practices nearby.</p>
+          </div>
+          <Link className="btn primary" href="/employers">DPC for employers</Link>
+        </section>
+
         <section className="hsec forpractices" id="practices" aria-labelledby="pr-h">
           <div className="fp-copy">
             <h2 id="pr-h">Run a direct primary care practice?</h2>
             <p>
-              Patients here are already sold on DPC. They’re comparing prices and deciding who to call. A complete
-              listing, with prices by age and whether you’re taking patients, is what gets you that call.
+              Patients here are already sold on DPC. They compare prices at their age, then ask for an intro call.
+              Partners get those requests screened (family size, distance, budget, HSA, start date) and a monthly report
+              showing where their new members came from.
             </p>
             <div className="fp-acts">
               <Link className="btn primary" href="/find?for=practices">Add or update your listing</Link>
@@ -136,7 +145,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
           <dl className="fp-facts">
             <div><dt>Free</dt><dd>to list your practice and keep it up to date</dd></div>
             <div><dt>Your price</dt><dd>shown at each patient’s age, so nobody has to call to ask</dd></div>
-            <div><dt>Pay per click</dt><dd>if you want to be featured at the top of nearby searches, with your own budget</dd></div>
+            <div><dt>Pay per request</dt><dd>as a partner: screened patient and employer requests, a verified listing and a monthly report</dd></div>
           </dl>
         </section>
 

@@ -2,13 +2,14 @@ import Link from 'next/link';
 import { Icon, Wordmark } from './Icon';
 
 /** Header for the content pages (home, guides, practice pages). The finder has its own. */
-export function SiteHeader({ current }: { current?: 'find' | 'blog' | 'practices' }) {
+export function SiteHeader({ current }: { current?: 'find' | 'blog' | 'practices' | 'employers' }) {
   return (
     <header className="shead">
       <Link className="brand" href="/" title="DPC Finder home"><Wordmark /></Link>
       <nav className="snav" aria-label="Main">
         <Link href="/find" aria-current={current === 'find' ? 'page' : undefined}>Find a practice</Link>
         <Link href="/blog" aria-current={current === 'blog' ? 'page' : undefined}>Guides</Link>
+        <Link href="/employers" aria-current={current === 'employers' ? 'page' : undefined}>For employers</Link>
         <Link href="/#practices" aria-current={current === 'practices' ? 'page' : undefined}>For practices</Link>
       </nav>
       <Link className="btn primary sm" href="/find">Search near me</Link>
@@ -40,7 +41,7 @@ export function SiteFooter() {
       <div className="sfoot-in">
         <div>
           <Link className="brand" href="/"><Wordmark /></Link>
-          <p>An independent directory of direct primary care practices. Listing a practice is free, and sponsored placements are always labeled.</p>
+          <p>An independent directory of direct primary care practices. Listing a practice is free, and no practice can pay to be ranked higher.</p>
         </div>
         <nav aria-label="Patients"><h2>Patients</h2>
           <Link href="/find">Find a practice</Link>
@@ -49,10 +50,11 @@ export function SiteFooter() {
           <Link href="/blog/direct-primary-care-cost">What it costs</Link>
           <Link href="/blog/direct-primary-care-and-health-insurance">DPC and insurance</Link>
         </nav>
-        <nav aria-label="Practices"><h2>Practices</h2>
+        <nav aria-label="Practices and employers"><h2>Practices and employers</h2>
           <Link href="/find?for=practices">Add or update a listing</Link>
-          <Link href="/blog/how-patients-choose-a-dpc-practice">How patients choose</Link>
-          <Link href="/clinic/login">Sponsor sign-in</Link>
+          <Link href="/find?for=practices">Become a partner</Link>
+          <Link href="/employers">DPC for your employees</Link>
+          <Link href="/clinic/login">Partner sign-in</Link>
         </nav>
       </div>
       <p className="sfoot-fine"><strong>DPC isn’t insurance.</strong> It covers primary care only, not the ER, hospital stays, surgery, specialists or most imaging. Most members pair it with an insurance plan. Prices change; confirm with the practice before you join. <Link href="/terms">Terms of use</Link></p>

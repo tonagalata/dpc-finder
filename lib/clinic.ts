@@ -3,7 +3,7 @@ import { createHash, randomBytes, scrypt as _scrypt, timingSafeEqual } from 'nod
 import { promisify } from 'node:util';
 import { cookies } from 'next/headers';
 import { db } from './db';
-import { getAccount, type Account } from './sponsors';
+import { getAccount, type Account } from './partners';
 
 const scrypt = promisify(_scrypt) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 export const CLINIC_COOKIE = 'dpc_clinic';
@@ -36,7 +36,7 @@ export async function inviteUser(accountId: number, email: string, name: string 
   const token = randomBytes(24).toString('base64url');
   const expires = new Date(Date.now() + 14 * 864e5).toISOString().replace('T', ' ').slice(0, 19);
   const ex = await db().execute({ sql: 'SELECT id, account_id FROM users WHERE email = ?', args: [e] });
-  if (ex.rows[0] && Number(ex.rows[0].account_id) !== accountId) return { error: 'That email already belongs to another sponsor account.' };
+  if (ex.rows[0] && Number(ex.rows[0].account_id) !== accountId) return { error: 'That email already belongs to another partner account.' };
   if (ex.rows[0]) await db().execute({ sql: 'UPDATE users SET invite_hash = ?, invite_expires = ?, name = COALESCE(?, name) WHERE id = ?', args: [sha(token), expires, name, ex.rows[0].id] });
   else await db().execute({ sql: 'INSERT INTO users (account_id, email, name, invite_hash, invite_expires) VALUES (?, ?, ?, ?, ?)', args: [accountId, e, name, sha(token), expires] });
   return { token };

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { requireAdmin } from '@/lib/auth';
-import { listAccounts } from '@/lib/sponsors';
+import { listAccounts } from '@/lib/partners';
 import { getInvoice } from '@/lib/invoices';
 import InvoiceEditor from '@/app/admin/(panel)/invoices/InvoiceEditor';
 
@@ -18,7 +18,7 @@ export default async function EditInvoice({ params }: { params: Promise<{ id: st
     <>
       <p className="crumb"><Link href="/admin/invoices">Invoices</Link> / <Link href={`/admin/invoices/${id}`}>{inv.number}</Link></p>
       <h1>Edit {inv.number}</h1>
-      <InvoiceEditor cancel={`/admin/invoices/${id}`} sponsors={accounts.map(x => ({ id: x.id, name: x.name, email: x.contactEmail, contact: x.contactName, cpcCents: x.cpcCents }))}
+      <InvoiceEditor cancel={`/admin/invoices/${id}`} partners={accounts.map(x => ({ id: x.id, name: x.name, email: x.contactEmail, contact: x.contactName, leadCents: x.leadCents }))}
         inv={{ id: inv.id, number: inv.number, accountId: inv.accountId, billName: inv.billName, billEmail: inv.billEmail ?? '', billAddress: inv.billAddress ?? '',
           issuedOn: inv.issuedOn, dueOn: inv.dueOn, notes: inv.notes ?? '', payNote: inv.payNote ?? '', items: inv.items, sent: !!inv.sentAt }} />
     </>

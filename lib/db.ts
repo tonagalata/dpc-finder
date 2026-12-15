@@ -16,9 +16,10 @@ export function db(): Client {
 const s = (v: unknown) => (v == null ? null : String(v));
 const n = (v: unknown) => (v == null ? null : Number(v));
 
+const json = <T>(v: unknown): T | null => { try { return v ? JSON.parse(String(v)) as T : null; } catch { return null; } };
+
 export function rowToPractice(r: Row): Practice {
-  let tiers: Tier[] | null = null;
-  try { tiers = r.tiers ? JSON.parse(String(r.tiers)) : null; } catch { tiers = null; }
+  const tiers = json<Tier[]>(r.tiers);
   return {
     id: String(r.id), name: String(r.name), city: s(r.city) ?? '', state: s(r.state), zip: s(r.zip),
     addr: s(r.addr) ?? '', lat: n(r.lat), lng: n(r.lng), phone: s(r.phone), web: s(r.web), tiers,
@@ -29,11 +30,16 @@ export function rowToPractice(r: Row): Practice {
     note: s(r.note), src: s(r.src) ?? '', checked: s(r.checked),
     listing: r.listing === 'full' ? 'full' : 'basic',
     status: (['open', 'closed', 'unverified'].includes(String(r.status)) ? r.status : 'unverified') as Practice['status'],
-    statusChecked: s(r.status_checked), statusSrc: s(r.status_src), statusNote: s(r.status_note)
+    statusChecked: s(r.status_checked), statusSrc: s(r.status_src), statusNote: s(r.status_note),
+    verified: s(r.verified), photos: json<string[]>(r.photos), video: s(r.video), services: json<string[]>(r.services),
+    prices: json<[string, string][]>(r.prices), booking: s(r.booking)
   };
 }
 
+/** Listing fields. Imports and approved submissions write these. */
 const COLS = 'id,name,city,state,zip,addr,lat,lng,phone,web,tiers,start,start_text,other,family,acc,mode,hours,doc,since,ages,talk,disc,note,src,checked,listing,status,status_checked,status_src,status_note';
+/** Plus the extras a verified practice manages itself, which only its dashboard writes. */
+const READ = COLS + ',verified,photos,video,services,prices,booking';
 
 /**
  * Practices within roughly `miles` of a point (bounding box), plus virtual practices licensed in `state`
@@ -42,7 +48,7 @@ const COLS = 'id,name,city,state,zip,addr,lat,lng,phone,web,tiers,start,start_te
 export async function practicesNear(lat: number, lng: number, miles: number, state: string | null): Promise<Practice[]> {
   const dLat = miles / 69, dLng = miles / (69 * Math.max(0.2, Math.cos(lat * Math.PI / 180)));
   const r = await db().execute({
-    sql: `SELECT ${COLS} FROM practices WHERE (mode != 'virtual' AND lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?)
+    sql: `SELECT ${READ} FROM practices WHERE (mode != 'virtual' AND lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?)
           OR (mode = 'virtual' AND (? IS NULL OR state IS NULL OR UPPER(state) = ?)) LIMIT 2000`,
     args: [lat - dLat, lat + dLat, lng - dLng, lng + dLng, state, state]
   });
@@ -50,7 +56,7 @@ export async function practicesNear(lat: number, lng: number, miles: number, sta
 }
 
 export async function getPractice(id: string): Promise<Practice | null> {
-  const r = await db().execute({ sql: `SELECT ${COLS} FROM practices WHERE id = ?`, args: [id] });
+  const r = await db().execute({ sql: `SELECT ${READ} FROM practices WHERE id = ?`, args: [id] });
   return r.rows[0] ? rowToPractice(r.rows[0]) : null;
 }
 
@@ -61,7 +67,7 @@ export async function practiceIds(): Promise<{ id: string; updated: string }[]> 
 
 /** Open (or not yet verified) practices in a state, in-person and virtual, for the location pages. */
 export async function practicesInState(state: string): Promise<Practice[]> {
-  const r = await db().execute({ sql: `SELECT ${COLS} FROM practices WHERE status != 'closed' AND UPPER(state) = ? ORDER BY name`, args: [state.toUpperCase()] });
+  const r = await db().execute({ sql: `SELECT ${READ} FROM practices WHERE status != 'closed' AND UPPER(state) = ? ORDER BY name`, args: [state.toUpperCase()] });
   return r.rows.map(rowToPractice);
 }
 

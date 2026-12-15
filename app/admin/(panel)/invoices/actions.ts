@@ -6,7 +6,7 @@ import {
   type InvoiceDraft, type InvoiceItem, type InvoiceStatus
 } from '@/lib/invoices';
 import { emailsForInvoice, esc, sendEmail, textToHtml, validAddresses, wrapHtml } from '@/lib/email';
-import { dollars } from '@/lib/sponsors';
+import { dollars } from '@/lib/partners';
 import { siteOrigin } from '@/lib/site';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

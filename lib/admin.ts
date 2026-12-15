@@ -1,14 +1,15 @@
 import 'server-only';
 import { db } from './db';
 import { EMPTY } from './apply';
-import { monthStart } from './sponsors';
+import { monthStart } from './partners';
 
 const num = (v: unknown) => Number(v ?? 0);
 
 export type Overview = {
   practices: { total: number; open: number; unverified: number; closed: number; full: number; priced: number; added30: number; noPhone: number };
   pending: { total: number; add: number; update: number; report: number; feature: number; oldest: string | null };
-  sponsors: { total: number; active: number; impressions: number; clicks: number; spendCents: number; leads: number; newLeads: number };
+  partners: { total: number; active: number; billedCents: number };
+  leads: { views: number; requests: number; delivered: number; waiting: number; employers: number; booked: number };
   invoices: { unpaid: number; unpaidCents: number; overdue: number };
   unreadMail: number;
   states: [state: string, count: number][];
@@ -24,11 +25,12 @@ export async function overview(): Promise<Overview> {
        SUM(created_at > datetime('now', '-30 days')) AS added30, SUM(phone IS NULL AND status != 'closed') AS no_phone FROM practices`,
     `SELECT SUM(kind != 'feature') AS total, SUM(kind = 'add') AS a, SUM(kind = 'update') AS u, SUM(kind = 'report') AS r, SUM(kind = 'feature') AS f,
        MIN(CASE WHEN kind != 'feature' THEN created_at END) AS oldest FROM submissions WHERE status = 'pending'`,
-    `SELECT COUNT(*) AS total, SUM(status = 'active') AS active FROM accounts`,
-    { sql: `SELECT SUM(type = 'impression') AS i, SUM(type = 'click' AND billable = 1) AS c, SUM(cost_cents) AS cost, SUM(type = 'lead') AS l
-            FROM events WHERE created_at >= ?`, args: [since] },
+    { sql: `SELECT COUNT(*) AS total, SUM(status = 'active') AS active, (SELECT COALESCE(SUM(plan_cents), 0) FROM accounts WHERE status = 'active') +
+            (SELECT COALESCE(SUM(price_cents), 0) FROM leads WHERE billable = 1 AND status != 'invalid' AND created_at >= ?) AS billed FROM accounts`, args: [since] },
+    { sql: `SELECT (SELECT COUNT(*) FROM events WHERE type = 'view' AND created_at >= ?) AS views,
+            COUNT(*) AS requests, SUM(account_id IS NOT NULL) AS delivered, SUM(status IN ('booked', 'joined')) AS booked FROM leads WHERE kind != 'waitlist' AND created_at >= ?`, args: [since, since] },
     `SELECT COUNT(*) AS n, SUM(amount_cents) AS cents, SUM(status = 'sent' AND due_on < date('now')) AS late, (SELECT COUNT(*) FROM email_threads WHERE folder = 'inbox' AND unread > 0) AS mail FROM invoices WHERE status = 'sent'`,
-    `SELECT COUNT(*) AS n FROM leads WHERE status = 'new'`,
+    `SELECT (SELECT COUNT(*) FROM leads WHERE account_id IS NULL AND forwarded_at IS NULL) AS waiting, (SELECT COUNT(*) FROM employer_requests WHERE status = 'new') AS employers`,
     `SELECT state, COUNT(*) AS n FROM practices WHERE status != 'closed' AND state IS NOT NULL GROUP BY state ORDER BY n DESC LIMIT 8`,
     `SELECT COUNT(*) AS n FROM admin_log WHERE action IN ('login_failed', 'login_blocked') AND created_at > datetime('now', '-1 day')`
   ], 'read');
@@ -36,7 +38,8 @@ export async function overview(): Promise<Overview> {
   return {
     practices: { total: num(P.total), open: num(P.open), unverified: num(P.unverified), closed: num(P.closed), full: num(P.full), priced: num(P.priced), added30: num(P.added30), noPhone: num(P.no_phone) },
     pending: { total: num(S.total), add: num(S.a), update: num(S.u), report: num(S.r), feature: num(S.f), oldest: (S.oldest as string) ?? null },
-    sponsors: { total: num(SP.total), active: num(SP.active), impressions: num(E.i), clicks: num(E.c), spendCents: num(E.cost), leads: num(E.l), newLeads: num(leads.rows[0]?.n) },
+    partners: { total: num(SP.total), active: num(SP.active), billedCents: num(SP.billed) },
+    leads: { views: num(E.views), requests: num(E.requests), delivered: num(E.delivered), booked: num(E.booked), waiting: num(leads.rows[0]?.waiting), employers: num(leads.rows[0]?.employers) },
     invoices: { unpaid: num(I.n), unpaidCents: num(I.cents), overdue: num(I.late) },
     unreadMail: num(I.mail),
     states: st.rows.map(r => [String(r.state), num(r.n)]),

@@ -9,7 +9,7 @@ import { db } from './db';
  */
 export const EMAIL_DOMAIN = process.env.EMAIL_DOMAIN || 'dpcfinder.org';
 export const MAILBOXES = {
-  hello: { name: 'DPC Finder', use: 'General questions, patients, practices and sponsors' },
+  hello: { name: 'DPC Finder', use: 'General questions, patients, practices and partners' },
   billing: { name: 'DPC Finder Billing', use: 'Invoices and payments' }
 } as const;
 export type Mailbox = keyof typeof MAILBOXES;
@@ -54,7 +54,9 @@ async function deliver(m: Outgoing): Promise<{ messageId: string | null; from: s
     // silently rewrite an unverified From anyway, and replies to a domain with no mailboxes would bounce.
     const ours = account.toLowerCase().endsWith('@' + EMAIL_DOMAIN);
     const from = ours ? m.from : asAccount;
-    const replyTo = ours || inboundReady() ? m.replyTo : undefined;
+    // A reply-to outside our domain (a patient, on a request alert) always works, so it's always kept.
+    const external = !!m.replyTo && !m.replyTo.toLowerCase().includes('@' + EMAIL_DOMAIN);
+    const replyTo = ours || inboundReady() || external ? m.replyTo : undefined;
     const send = (f: string) => smtp().sendMail({ from: f, to: m.to, cc: m.cc || undefined, replyTo, subject: m.subject, text: m.text, html: m.html, headers });
     try {
       const info = await send(from);
@@ -262,4 +264,23 @@ async function notifyAdmin(threadId: number, who: string, subject: string, fromA
   // A missed heads-up isn't worth failing the webhook over, so the result is ignored.
   await deliver({ from: `DPC Finder <hello@${EMAIL_DOMAIN}>`, to, subject: `New email from ${who}`, tag: 'notify',
     text: `New email from ${who}: “${subject}”.\n\nRead and reply in the dashboard: ${site}/admin/inbox/${threadId}\n\n(The message itself isn’t included here.)` });
+}
+
+/**
+ * An automatic message (a request alert, a monthly report) to people outside DPC Finder. Not filed in the inbox.
+ * replyTo lets a practice answer a patient straight from the alert. Returns an error message, or null when sent.
+ */
+export async function notify(m: { to: string[]; subject: string; text: string; html?: string; replyTo?: string | null; tag: string }): Promise<string | null> {
+  if (!emailReady()) return 'Email isn’t set up (see .env.example).';
+  if (!m.to.length || !validAddresses(m.to.join(','))) return 'No valid address to send to.';
+  const sent = await deliver({ from: `DPC Finder <hello@${EMAIL_DOMAIN}>`, to: m.to.join(', '), replyTo: m.replyTo || undefined, subject: m.subject,
+    text: m.text, html: m.html ?? wrapHtml(textToHtml(m.text)), tag: m.tag });
+  return sent.error;
+}
+
+/** Heads-up to the admin's own address (ADMIN_NOTIFY_EMAIL), if set. Failures are ignored. */
+export async function notifyAdminOf(subject: string, text: string) {
+  const to = process.env.ADMIN_NOTIFY_EMAIL;
+  if (!to || !emailReady()) return;
+  await deliver({ from: `DPC Finder <hello@${EMAIL_DOMAIN}>`, to, subject, text, tag: 'notify' }).catch(() => null);
 }

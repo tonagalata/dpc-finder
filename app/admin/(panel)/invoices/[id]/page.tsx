@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { requireAdmin } from '@/lib/auth';
 import { changedSinceSent, dateLabel, defaultInvoiceMessage, getInvoice, isOverdue, STATUS_LABEL } from '@/lib/invoices';
 import { emailReady, emailsForInvoice } from '@/lib/email';
-import { dollars } from '@/lib/sponsors';
+import { dollars } from '@/lib/partners';
 import { siteOrigin } from '@/lib/site';
 import InvoiceDoc from '@/components/InvoiceDoc';
 import PrintButton from '@/app/invoice/[token]/PrintButton';
@@ -33,7 +33,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
       <p className="crumb"><Link href="/admin/invoices">Invoices</Link></p>
       <div className="dtop"><h1>{inv.number}</h1>
         <span className={`st inv-${late ? 'late' : inv.status}`}>{late ? 'Overdue' : STATUS_LABEL[inv.status]}</span></div>
-      <p className="where">{inv.billName} · {dollars(inv.amountCents)} · due {dateLabel(inv.dueOn)}{inv.accountId ? <> · <Link href={`/admin/sponsors/${inv.accountId}`}>sponsor account</Link></> : null}</p>
+      <p className="where">{inv.billName} · {dollars(inv.amountCents)} · due {dateLabel(inv.dueOn)}{inv.accountId ? <> · <Link href={`/admin/partners/${inv.accountId}`}>partner account</Link></> : null}</p>
       {msg && <p className="notice" role="status">{msg}</p>}
       {stale && <p className="notice warnbox" role="status">You edited this invoice after sending it. Send it again so they have the latest version.</p>}
 

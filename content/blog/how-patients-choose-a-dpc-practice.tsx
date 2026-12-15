@@ -82,10 +82,10 @@ export default function Body() {
         <Link href="/find?for=practices">add or claim your practice</Link>. We review each change before it goes live, so
         patients can trust what they read.
       </p>
-      <Note title="Want more visibility?">
-        Featured practices appear at the top of results for searches near them, with their own tagline and a monthly
-        report of views, clicks and calls. You pay per click, set your own budget and can pause anytime. Featured
-        placements are always labeled “Sponsored.” <Link href="/find?for=practices">See the options</Link>.
+      <Note title="Want more new patients?">
+        Partner practices get patient requests the moment they’re sent, already screened for family size, distance,
+        budget, HSA and start date, plus employer requests and a monthly report of views, requests and new members. You
+        pay only for requests, and search results are never ranked by who pays. <Link href="/find?for=practices">See the options</Link>.
       </Note>
     </>
   );

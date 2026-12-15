@@ -329,21 +329,32 @@ button{cursor:pointer}
 .subacts details{flex-basis:100%}
 .subacts details form{display:grid;gap:8px;margin-top:8px}
 
-/* ---------- sponsored ---------- */
-.spon{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.01em;padding:2px 8px;border-radius:6px;background:var(--fog2);color:var(--ink2);margin-bottom:6px}
-.tagline{margin:4px 0 0;font-size:14px;color:var(--ink2)}
-.spgroup{list-style:none;margin:4px 0 12px;padding:10px 4px 4px;border:1.5px dashed color-mix(in srgb,var(--rose) 45%,transparent);border-radius:18px;background:color-mix(in srgb,var(--rose-wash) 55%,var(--bg))}
-.spgroup>ol{list-style:none;margin:0;padding:0}
-.sphead{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;padding:0 12px 2px}
-.sphead .spon{margin:0;background:var(--bg);color:var(--rose-ink)}
-.spwhy{font-size:12px;color:var(--ink3)}
-.item.sponsored:hover,.item.sponsored.hot{background:color-mix(in srgb,var(--rose-wash) 80%,var(--bg))}
-.spgroup+.item::before{opacity:0}
-.tagpin.sp{background:var(--bg);box-shadow:0 0 0 2px var(--rose),0 2px 10px rgba(23,26,58,.28)}
-.tagpin.sp i{font-style:normal;color:var(--rose);margin-right:3px;font-size:12px}
-.tagpin.sp.on i{color:#fff}
-.dbody .spon{margin-bottom:8px}
-.dbody .tagline{font-size:16px;margin-top:6px}
+/* ---------- requests, verified listings ---------- */
+.tag.ver{background:var(--night);color:#fff}
+.pmain p.tags{margin:6px 0 0}
+.reqnote{margin:10px 0 0;font-size:13px;color:var(--ink3)}
+.steps{display:flex;gap:8px;list-style:none;margin:0 0 16px;padding:0;counter-reset:s}
+.steps li{flex:1;counter-increment:s;font-size:13px;font-weight:600;color:var(--ink3);padding-top:8px;border-top:3px solid var(--fog2)}
+.steps li::before{content:counter(s) ". "}
+.steps li[aria-current]{color:var(--ink);border-color:var(--rose)}
+.kindseg{display:flex;width:100%;height:46px;margin:0 0 14px}
+.kindseg button{flex:1}
+.q{margin:0 0 16px;padding:0;border:0;min-width:0}
+.q legend{font-size:14px;font-weight:600;margin-bottom:8px;padding:0}
+.qopts{display:flex;flex-wrap:wrap;gap:8px}
+.qopt{position:relative}
+.qopt input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.qopt span{display:inline-flex;align-items:center;min-height:42px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-size:15px;cursor:pointer}
+.qopt input:checked+span{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}
+.qopt input:focus-visible+span{outline:2px solid var(--rose);outline-offset:2px}
+.f.nar{max-width:160px;margin:-6px 0 16px}
+.photos{display:flex;gap:8px;overflow-x:auto;list-style:none;margin:0;padding:0 0 4px;scroll-snap-type:x mandatory}
+.photos li{flex:none;scroll-snap-align:start}
+.photos img{display:block;height:180px;width:auto;max-width:300px;object-fit:cover;border-radius:14px;background:var(--fog)}
+.video{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:var(--fog)}
+.video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.svc{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0}
+.svc li{padding:6px 12px;border-radius:999px;background:var(--fog);font-size:14px}
 
 /* ---------- dashboards (admin + clinic) ---------- */
 .dash .ptop{gap:16px}
@@ -1029,3 +1040,45 @@ h1 .kind{font-size:14px;padding:5px 11px;margin-right:6px;transform:translateY(-
   .tray .chips{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent);padding-right:14px}
   .app:has(.tray) .toast{bottom:144px}
 }
+
+/* ---------- request inbox (partner dashboard + admin) ---------- */
+.reqlist{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:10px}
+.card.req{display:grid;gap:10px}
+.card.req.new{box-shadow:inset 4px 0 0 var(--rose)}
+.reqtop{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.reqtop>div{display:flex;flex-direction:column;gap:2px}
+.reqtop .who{font-size:17px}
+.reqtop small{font-size:13px;color:var(--ink3)}
+.kind{align-self:flex-start;font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;background:var(--fog2);color:var(--ink2);margin-bottom:2px}
+.kind.k-call{background:var(--rose-wash);color:var(--rose-ink)}
+.kind.k-employer{background:var(--night);color:#fff}
+.kind.k-waitlist{background:#FFF4D6;color:#8A5A00}
+.req .facts{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0}
+.req .facts li{font-size:14px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--teal-wash);color:var(--teal)}
+.req .contact{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0;font-size:15px}
+.req .contact a{font-weight:600}
+.req .contact span{color:var(--ink2)}
+.req .msg{margin:0;white-space:pre-wrap;color:var(--ink2);font-size:15px}
+.req .adv{margin-top:0}
+.st.lead-new{background:var(--rose-wash);color:var(--rose-ink)}
+.st.lead-booked,.st.lead-joined{background:var(--teal-wash);color:var(--teal)}
+.billrow{gap:10px}
+.billrow small{color:var(--ink2)}
+.monthnav{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.monthnav a{padding:6px 12px;border-radius:999px;background:var(--fog);font-size:14px;font-weight:600;color:var(--ink2);text-decoration:none}
+.monthnav a[aria-current=page]{background:var(--ink);color:var(--bg)}
+.dtop .monthnav{margin:0 0 0 auto}
+ul.pickl{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:8px}
+.f.chk{display:flex;align-items:center;gap:8px;font-weight:600;align-self:end;min-height:46px}
+.f.chk input{width:18px;height:18px;min-height:0;accent-color:var(--ink)}
+
+/* ---------- employers ---------- */
+.emp-points{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:8px}
+.emp-points li{display:flex;gap:8px;align-items:flex-start}
+.emp-points .ic{flex:none;margin-top:3px;color:var(--rose)}
+.empform{background:var(--bg);color:var(--ink)}
+.empform .mfoot{position:static;padding:0}
+.emp #start .done{background:var(--bg);color:var(--ink)}
+.hsec.employers{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.hsec.employers>div{max-width:640px}
+.hsec.employers p{color:var(--ink2)}

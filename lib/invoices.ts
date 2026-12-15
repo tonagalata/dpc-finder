@@ -1,7 +1,8 @@
 import 'server-only';
 import { randomBytes } from 'node:crypto';
 import { db } from './db';
-import { dollars, getAccount, monthStats } from './sponsors';
+import { dollars, getAccount } from './partners';
+import { billedLeads } from './leads';
 
 export type InvoiceStatus = 'open' | 'sent' | 'paid' | 'void';
 export type InvoiceItem = { description: string; qty: number; unitCents: number };
@@ -125,31 +126,41 @@ export async function deleteDraft(id: number): Promise<boolean> {
   return r.rowsAffected > 0;
 }
 
-/** Creates (or, while still a draft, refreshes) a sponsor's invoice for a finished month of paid clicks. */
+/** The lines of a partner's bill for a month: its plan, if it has one, then requests delivered at their price. */
+async function monthLines(accountId: number, planCents: number, month: string): Promise<{ lines: InvoiceItem[]; count: number }> {
+  const label = monthLabel(month);
+  const groups = await billedLeads(accountId, month);
+  const lines: InvoiceItem[] = [];
+  if (planCents > 0) lines.push({ description: `Partner listing, ${label}`, qty: 1, unitCents: planCents });
+  for (const g of groups) lines.push({ description: `${g.kind === 'employer' ? 'Employer requests' : 'Patient requests'} delivered, ${label}`, qty: g.n, unitCents: g.priceCents });
+  return { lines, count: groups.reduce((t, g) => t + g.n, 0) };
+}
+/** Marks the lines this code writes, so a refresh replaces them and keeps any you added by hand. */
+const isMonthLine = (i: InvoiceItem, month: string) => i.description.endsWith(`, ${monthLabel(month)}`) && /^(Partner listing|Patient requests delivered|Employer requests delivered|Sponsored listing)/.test(i.description);
+
+/** Creates (or, while still a draft, refreshes) a partner's invoice for a finished month. */
 export async function monthlyInvoice(accountId: number, month: string): Promise<string> {
   const a = await getAccount(accountId);
-  if (!a) return 'That sponsor no longer exists.';
-  const s = await monthStats(accountId, month);
+  if (!a) return 'That partner no longer exists.';
+  const { lines, count } = await monthLines(accountId, a.planCents, month);
   const ex = await db().execute({ sql: `SELECT id, status, number FROM invoices WHERE account_id = ? AND month = ?`, args: [accountId, month] });
   const label = monthLabel(month);
-  const even = s.clicks > 0 && s.spendCents === s.clicks * a.cpcCents;
-  const line: InvoiceItem = even
-    ? { description: `Sponsored listing clicks, ${label}`, qty: s.clicks, unitCents: a.cpcCents }
-    : { description: `Sponsored listing, ${label}: ${s.clicks} paid ${s.clicks === 1 ? 'click' : 'clicks'}`, qty: 1, unitCents: s.spendCents };
+  const what = `${count} ${count === 1 ? 'request' : 'requests'}${a.planCents ? ' plus the monthly plan' : ''}`;
   if (ex.rows[0]) {
     const e = ex.rows[0];
     if (e.status !== 'open') return `${e.number} for ${label} is already ${e.status}.`;
     const cur = (await getInvoice(Number(e.id)))!;
-    await updateInvoice(cur.id, { ...cur, items: [line, ...cur.items.slice(1)] });
-    await db().execute({ sql: `UPDATE invoices SET clicks = ? WHERE id = ?`, args: [s.clicks, cur.id] });
-    return `Refreshed ${cur.number}: ${s.clicks} clicks.`;
+    await updateInvoice(cur.id, { ...cur, items: [...lines, ...cur.items.filter(i => !isMonthLine(i, month))] });
+    await db().execute({ sql: `UPDATE invoices SET clicks = ? WHERE id = ?`, args: [count, cur.id] });
+    return `Refreshed ${cur.number}: ${what}.`;
   }
+  if (!lines.length) return `Nothing to bill for ${label}.`;
   const issued = today();
   const inv = await createInvoice({
     accountId, billName: a.name, billEmail: a.contactEmail, billAddress: a.contactName ? `Attn: ${a.contactName}` : null,
-    issuedOn: issued, dueOn: addDays(issued, NET_DAYS), notes: null, payNote: await lastPayNote(), items: [line]
-  }, { month, clicks: s.clicks });
-  return `Created ${inv.number}: ${s.clicks} clicks.`;
+    issuedOn: issued, dueOn: addDays(issued, NET_DAYS), notes: null, payNote: await lastPayNote(), items: lines
+  }, { month, clicks: count });
+  return `Created ${inv.number}: ${what}.`;
 }
 
 export function defaultInvoiceMessage(inv: { billName: string; number: string; amountCents: number; dueOn: string; status?: string }) {

@@ -46,7 +46,7 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
           <form action={markUnread}><input type="hidden" name="thread" value={id} /><button className="btn" type="submit">Mark unread</button></form>
         </div></div>
       <p className="where">{thread.mailbox}@ · {thread.contactName ? `${thread.contactName} <${thread.contact}>` : thread.contact}
-        {thread.accountId ? <> · <Link href={`/admin/sponsors/${thread.accountId}`}>sponsor account</Link></> : null}
+        {thread.accountId ? <> · <Link href={`/admin/partners/${thread.accountId}`}>partner account</Link></> : null}
         {thread.invoiceId ? <> · <Link href={`/admin/invoices/${thread.invoiceId}`}>invoice</Link></> : null}</p>
       {msg && <p className="notice" role="status">{msg}</p>}
       {thread.folder === 'spam' && <p className="notice warnbox">This conversation is in spam. Links and images are blocked either way; don’t open attachments you weren’t expecting.</p>}

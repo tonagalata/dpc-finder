@@ -32,10 +32,17 @@ export type Practice = {
   statusChecked: string | null;
   statusSrc: string | null;
   statusNote: string | null;
-  /** Present when the listing is a live sponsored placement */
-  sponsor?: { tagline: string | null; reach: number } | null;
+  /** Date the practice confirmed it runs this listing (a partner); shows a Verified badge. */
+  verified: string | null;
+  /** Extras a verified practice manages from its dashboard. */
+  photos: string[] | null;
+  video: string | null;
+  services: string[] | null;
+  prices: [item: string, price: string][] | null;
+  booking: string | null;
 };
 
+/** 'feature' is a practice asking to become a partner (the name is from when partners paid to be featured). */
 export type SubmissionKind = 'add' | 'update' | 'report' | 'feature';
 
 export type SubmissionData = Partial<Record<

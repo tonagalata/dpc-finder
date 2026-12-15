@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import { requireAdmin } from '@/lib/auth';
-import { dollars, thisMonth } from '@/lib/sponsors';
+import { dollars, thisMonth } from '@/lib/partners';
 import { isOverdue, listInvoices } from '@/lib/invoices';
-import { invoiceAll } from '@/app/admin/(panel)/sponsors/actions';
-import InvoiceTable from '@/app/admin/(panel)/sponsors/InvoiceTable';
+import { invoiceAll } from '@/app/admin/(panel)/partners/actions';
+import InvoiceTable from '@/app/admin/(panel)/partners/InvoiceTable';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Invoices', robots: { index: false } };
@@ -35,12 +35,12 @@ export default async function Invoices({ searchParams }: { searchParams: Promise
       </div>
       <nav className="tabs">{TABS.map(([k, l]) => <Link key={k} href={k ? `/admin/invoices?status=${k}` : '/admin/invoices'} aria-current={k === st ? 'page' : undefined}>{l} <small>{count(k)}</small></Link>)}</nav>
       {shown.length ? <InvoiceTable invoices={shown} showAccount /> : <p className="where">No invoices here.</p>}
-      <details className="adv"><summary>Monthly click invoices for every sponsor</summary>
+      <details className="adv"><summary>Monthly invoices for every partner</summary>
         <form action={invoiceAll} className="searchrow">
           <label className="f"><span>Month</span><input name="month" type="month" defaultValue={lastMonth()} max={thisMonth()} /></label>
-          <button className="btn" type="submit">Create drafts for every sponsor</button>
+          <button className="btn" type="submit">Create drafts for every partner</button>
         </form>
-        <p className="where">Makes a draft for each sponsor from its paid clicks in that month, or refreshes drafts already made. Review each one, then send it.</p>
+        <p className="where">Makes a draft for each partner from its plan and the requests delivered to it that month, or refreshes drafts already made. Review each one, then send it.</p>
       </details>
     </>
   );

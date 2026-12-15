@@ -16,7 +16,7 @@ export default function ClinicLogin() {
           {err && <p className="err" role="alert">{err}</p>}
           <button className="btn primary" type="submit" disabled={pending}>{pending ? 'Signing in…' : 'Sign in'}</button>
         </form>
-        <p className="where small">Forgot your password, or want your practice to appear as sponsored? Contact DPC Finder for a new sign-in link.</p>
+        <p className="where small">Forgot your password, or want to become a partner? Contact DPC Finder for a sign-in link.</p>
       </main>
     </div>
   );

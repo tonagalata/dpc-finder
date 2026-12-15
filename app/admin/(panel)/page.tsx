@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { pct } from '@/components/Dash';
 import { adminLog, requireAdmin } from '@/lib/auth';
 import { overview } from '@/lib/admin';
-import { dollars } from '@/lib/sponsors';
+import { dollars } from '@/lib/partners';
 import { ACTION_LABEL } from '@/app/admin/labels';
 
 export const dynamic = 'force-dynamic';
@@ -20,11 +20,12 @@ export default async function Overview() {
   const todo: [string, string, string][] = [];
   if (o.failedSignIns24h) todo.push(['/admin/security', `${o.failedSignIns24h} failed sign-in ${o.failedSignIns24h === 1 ? 'attempt' : 'attempts'} in the last day`, 'Check where they came from']);
   if (o.pending.total) todo.push(['/admin/submissions', `${n(o.pending.total)} ${o.pending.total === 1 ? 'submission' : 'submissions'} waiting`, `${((d) => d < 1 ? 'Oldest from today' : d === 1 ? 'Oldest from yesterday' : `Oldest from ${d} days ago`)(daysAgo(o.pending.oldest))}${o.pending.report ? `, including ${o.pending.report} ${o.pending.report === 1 ? 'report' : 'reports'}` : ''}`]);
-  if (o.pending.feature) todo.push(['/admin/sponsors#requests', `${o.pending.feature} ${o.pending.feature === 1 ? 'practice wants' : 'practices want'} to be featured`, 'Set them up under Sponsors']);
+  if (o.leads.waiting) todo.push(['/admin/leads', `${o.leads.waiting} patient ${o.leads.waiting === 1 ? 'request' : 'requests'} to pass on`, 'For listings without a partner']);
+  if (o.leads.employers) todo.push(['/admin/leads#employers', `${o.leads.employers} new employer ${o.leads.employers === 1 ? 'request' : 'requests'}`, 'Send to partner practices nearby']);
+  if (o.pending.feature) todo.push(['/admin/partners#requests', `${o.pending.feature} ${o.pending.feature === 1 ? 'practice wants' : 'practices want'} to become a partner`, 'Set them up under Partners']);
   if (o.unreadMail) todo.push(['/admin/inbox', `${o.unreadMail} unread ${o.unreadMail === 1 ? 'email' : 'emails'}`, 'Reply from hello@ or billing@']);
   if (o.invoices.overdue) todo.push(['/admin/invoices?status=overdue', `${o.invoices.overdue} overdue ${o.invoices.overdue === 1 ? 'invoice' : 'invoices'}`, 'Send a reminder']);
   else if (o.invoices.unpaid) todo.push(['/admin/invoices?status=sent', `${o.invoices.unpaid} unpaid ${o.invoices.unpaid === 1 ? 'invoice' : 'invoices'}`, `${dollars(o.invoices.unpaidCents)} outstanding`]);
-  if (o.sponsors.newLeads) todo.push(['/admin/sponsors', `${o.sponsors.newLeads} new patient ${o.sponsors.newLeads === 1 ? 'request' : 'requests'} for sponsors`, 'Not yet marked contacted']);
 
   return (
     <>
@@ -41,7 +42,7 @@ export default async function Overview() {
         <div className="kpi big"><span>Practices listed</span><b>{n(live)}</b><small>{n(o.practices.added30)} added in the last 30 days</small></div>
         <div className="kpi"><span>With prices</span><b>{pct(o.practices.priced, live)}</b><small>{n(o.practices.priced)} post prices by age</small></div>
         <div className="kpi"><span>Confirmed open</span><b>{pct(o.practices.open, live)}</b><small>{n(o.practices.unverified)} still unverified</small></div>
-        <div className="kpi"><span>Sponsor spend, this month</span><b>{dollars(o.sponsors.spendCents)}</b><small>{o.sponsors.active} of {o.sponsors.total} sponsors active</small></div>
+        <div className="kpi"><span>Billed this month so far</span><b>{dollars(o.partners.billedCents)}</b><small>{o.partners.active} of {o.partners.total} partners active</small></div>
       </div>
 
       <div className="split">
@@ -64,14 +65,15 @@ export default async function Overview() {
         </section>
 
         <section className="sec">
-          <h2>Sponsored listings this month</h2>
+          <h2>Leads this month</h2>
           <dl className="facts2 tight">
-            <div><dt>Views</dt><dd>{n(o.sponsors.impressions)}</dd></div>
-            <div><dt>Paid clicks</dt><dd>{n(o.sponsors.clicks)} <small>{pct(o.sponsors.clicks, o.sponsors.impressions)}</small></dd></div>
-            <div><dt>Patient requests</dt><dd>{n(o.sponsors.leads)}</dd></div>
+            <div><dt>Listing views</dt><dd>{n(o.leads.views)}</dd></div>
+            <div><dt>Patient and employer requests</dt><dd>{n(o.leads.requests)} <small>{pct(o.leads.requests, o.leads.views)} of views</small></dd></div>
+            <div><dt>Sent straight to partners</dt><dd>{n(o.leads.delivered)}</dd></div>
+            <div><dt>Booked an intro call</dt><dd>{n(o.leads.booked)} <small>as marked by partners</small></dd></div>
             <div><dt>Unpaid invoices</dt><dd>{dollars(o.invoices.unpaidCents)}</dd></div>
           </dl>
-          <p><Link className="btn" href="/admin/sponsors">Manage sponsors</Link></p>
+          <p className="row"><Link className="btn" href="/admin/leads">Leads</Link><Link className="btn" href="/admin/partners">Partners</Link></p>
 
           <h2 className="mt">Recent activity</h2>
           {log.length ? (

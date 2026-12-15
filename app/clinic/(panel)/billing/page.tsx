@@ -1,7 +1,8 @@
 import { redirect } from 'next/navigation';
 import { currentClinic } from '@/lib/clinic';
 import Link from 'next/link';
-import { dollars, monthStats, thisMonth } from '@/lib/sponsors';
+import { dollars, thisMonth } from '@/lib/partners';
+import { accountReport } from '@/lib/leads';
 import { dateLabel, isOverdue, listInvoices } from '@/lib/invoices';
 
 export const dynamic = 'force-dynamic';
@@ -14,14 +15,18 @@ export default async function Billing() {
   const me = await currentClinic();
   if (!me) redirect('/clinic/login');
   const { account } = me;
-  const [invoices, s] = await Promise.all([listInvoices({ accountId: account.id }), monthStats(account.id)]);
+  const [invoices, r] = await Promise.all([listInvoices({ accountId: account.id }), accountReport(account.id, thisMonth())]);
+  const soFar = r.now.billedCents + account.planCents;
   return (
     <>
       <h1>Billing</h1>
       <div className="kpis">
-        <div className="kpi big"><span>{thisMonth()} so far</span><b>{dollars(s.spendCents)}</b><small>{s.clicks} paid clicks at {dollars(account.cpcCents)}. Invoiced after the month ends.</small></div>
-        <div className="kpi"><span>Monthly budget</span><b>{dollars(account.budgetCents)}</b><small>You’re never charged more than this in a month.</small></div>
+        <div className="kpi big"><span>{thisMonth()} so far</span><b>{dollars(soFar)}</b><small>{r.now.billed} billed {r.now.billed === 1 ? 'request' : 'requests'}{account.planCents ? ' plus your monthly plan' : ''}. Invoiced after the month ends.</small></div>
+        <div className="kpi"><span>Per patient request</span><b>{dollars(account.leadCents)}</b><small>Intro calls and questions. Waitlist sign-ups are free.</small></div>
+        <div className="kpi"><span>Per employer request</span><b>{dollars(account.employerLeadCents)}</b><small>A local business looking for a DPC benefit</small></div>
+        {account.planCents > 0 && <div className="kpi"><span>Monthly plan</span><b>{dollars(account.planCents)}</b><small>Verified listing and reports</small></div>}
       </div>
+      <p className="where">Prices are set in your agreement with DPC Finder. Requests you mark “Spam or fake” aren’t billed.</p>
       <section className="sec"><h2>Invoices</h2>
         {invoices.some(i => i.status !== 'open' && i.status !== 'void') ? <div className="tw"><table className="ctab">
           <thead><tr><th>Invoice</th><th>Issued</th><th>Due</th><th>Amount</th><th>Status</th></tr></thead>

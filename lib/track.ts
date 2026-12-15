@@ -1,7 +1,10 @@
 'use client';
-export type TrackType = 'impression' | 'click' | 'call' | 'website' | 'directions';
+export type TrackType = 'view' | 'call' | 'website' | 'directions' | 'booking';
 
-/** Fire-and-forget event for sponsored listings; survives navigation (calls, outbound links). */
+/**
+ * Fire-and-forget activity on a listing, for the practice's monthly report (views, calls, website visits).
+ * Survives navigation (calls, outbound links).
+ */
 export function track(events: { type: TrackType; practiceId: string }[]) {
   if (!events.length || typeof window === 'undefined') return;
   const body = JSON.stringify({ events });

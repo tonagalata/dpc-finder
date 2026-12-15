@@ -53,9 +53,39 @@ export async function setupSchema() {
   const cols = (await db().execute('PRAGMA table_info(invoices)')).rows.map(r => String(r.name));
   const migrate = cols.length > 0 && !cols.includes('number');
   if (migrate) await db().execute('ALTER TABLE invoices RENAME TO invoices_old');
+  // Sponsored listings (pay per click) became lead reports for every listing: events and leads no longer need a
+  // sponsor account. Move the old tables aside (their indexes too, so the new ones get created), then copy them over.
+  const colsOf = async t => (await db().execute(`PRAGMA table_info(${t})`)).rows.map(r => String(r.name));
+  const oldEvents = (await colsOf('events')).includes('cost_cents');
+  const oldLeads = (await colsOf('leads')).length > 0 && !(await colsOf('leads')).includes('kind');
+  if (oldEvents) await db().batch(['DROP INDEX IF EXISTS events_account_time', 'DROP INDEX IF EXISTS events_dedupe', 'ALTER TABLE events RENAME TO events_old'], 'write');
+  if (oldLeads) await db().batch(['DROP INDEX IF EXISTS leads_account', 'ALTER TABLE leads RENAME TO leads_old'], 'write');
   await db().executeMultiple(sql);
+  if (oldEvents) {
+    // A click on a sponsored listing opened it, which is a view. Impressions aren't kept.
+    await db().batch([`INSERT INTO events (practice_id, type, visitor, created_at)
+        SELECT practice_id, CASE type WHEN 'click' THEN 'view' ELSE type END, visitor, created_at FROM events_old
+        WHERE type IN ('click', 'call', 'website', 'directions')`, 'DROP TABLE events_old'], 'write');
+    console.log('Moved listing activity to the new format.');
+  }
+  if (oldLeads) {
+    await db().batch([`INSERT INTO leads (id, practice_id, account_id, kind, name, email, phone, message, status, visitor, created_at)
+        SELECT id, practice_id, account_id, 'info', name, email, phone, message, status, visitor, created_at FROM leads_old`, 'DROP TABLE leads_old'], 'write');
+    console.log('Moved patient requests to the new format.');
+  }
+  // Columns added since a table was first created.
+  const add = { practices: ['verified TEXT', 'photos TEXT', 'video TEXT', 'services TEXT', 'prices TEXT', 'booking TEXT'],
+    accounts: ['plan_cents INTEGER NOT NULL DEFAULT 0', 'lead_cents INTEGER NOT NULL DEFAULT 0', 'employer_lead_cents INTEGER NOT NULL DEFAULT 0', 'notify INTEGER NOT NULL DEFAULT 1'] };
+  for (const [t, list] of Object.entries(add)) {
+    const have = await colsOf(t);
+    for (const c of list) if (!have.includes(c.split(' ')[0])) await db().execute(`ALTER TABLE ${t} ADD COLUMN ${c}`);
+  }
+  // Sponsors could pause themselves; partners can't (they say they're full instead, and get a waitlist).
+  await db().execute(`UPDATE accounts SET status = 'active' WHERE status = 'paused'`);
+  // A listing linked to an account was confirmed by the practice when it was set up.
+  await db().execute(`UPDATE practices SET verified = date('now') WHERE verified IS NULL AND id IN (SELECT practice_id FROM account_practices)`);
   if (migrate) {
-    const old = (await db().execute(`SELECT i.*, a.name AS a_name, a.contact_email AS a_email, a.cpc_cents AS a_cpc
+    const old = (await db().execute(`SELECT i.*, a.name AS a_name, a.contact_email AS a_email
       FROM invoices_old i LEFT JOIN accounts a ON a.id = i.account_id ORDER BY i.id`)).rows;
     const seq = {};
     for (const r of old) {

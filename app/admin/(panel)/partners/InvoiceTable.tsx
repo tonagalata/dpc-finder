@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { dollars } from '@/lib/sponsors';
+import { dollars } from '@/lib/partners';
 import { changedSinceSent, isOverdue, STATUS_LABEL, type Invoice } from '@/lib/invoices';
 
 export default function InvoiceTable({ invoices, showAccount }: { invoices: Invoice[]; showAccount?: boolean }) {
@@ -10,7 +10,7 @@ export default function InvoiceTable({ invoices, showAccount }: { invoices: Invo
         const late = isOverdue(i);
         return (
           <tr key={i.id}>
-            <td><Link href={`/admin/invoices/${i.id}`}><b>{i.number}</b></Link>{i.month && <small>Clicks, {i.month}</small>}</td>
+            <td><Link href={`/admin/invoices/${i.id}`}><b>{i.number}</b></Link>{i.month && <small>Requests, {i.month}</small>}</td>
             {showAccount && <td>{i.billName}{i.accountId && i.accountName && i.accountName !== i.billName ? <small>{i.accountName}</small> : null}</td>}
             <td>{i.issuedOn}</td>
             <td className={late ? 'warnt' : ''}>{i.dueOn}</td>

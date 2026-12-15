@@ -43,18 +43,18 @@ function recolor(gl: GLMap, dark: boolean) {
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
-function pinHtml(p: Enriched, cls: string, sp = false) {
-  return `<div class="mk"><span class="tagpin ${cls}${sp ? ' sp' : ''}">${sp ? '<i aria-hidden="true">★</i>' : ''}${typeof p.f === 'number' ? '$' + p.f : 'Call'}</span></div>`;
+function pinHtml(p: Enriched, cls: string) {
+  return `<div class="mk"><span class="tagpin ${cls}">${typeof p.f === 'number' ? '$' + p.f : 'Call'}</span></div>`;
 }
 
 type Props = {
-  origin: [number, number] | null; rad: number; rows: Enriched[]; sponsoredIds: string[]; points: Point[];
+  origin: [number, number] | null; rad: number; rows: Enriched[]; points: Point[];
   onDot: (p: Point) => void;
   selected: string | null; hot: string | null; fitKey: number; visible: boolean;
   onPick: (id: string) => void; onHot: (id: string | null) => void;
 };
 
-export default function MapView({ origin, rad, rows, sponsoredIds, points, onDot, selected, hot, fitKey, visible, onPick, onHot }: Props) {
+export default function MapView({ origin, rad, rows, points, onDot, selected, hot, fitKey, visible, onPick, onHot }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
@@ -63,7 +63,6 @@ export default function MapView({ origin, rad, rows, sponsoredIds, points, onDot
   const dots = useRef<L.LayerGroup | null>(null);
   const renderer = useRef<L.Canvas | null>(null);
   const lastFit = useRef(-1);
-  const spRef = useRef(new Set<string>()); spRef.current = new Set(sponsoredIds);
   // On phones the map is hidden behind the list (zero size). Leaflet can't work out a zoom for a zero-size map and
   // fails with NaN coordinates, so a move asked for while hidden waits here until the map is shown.
   const pending = useRef<{ b: L.LatLngBoundsExpression; o: L.FitBoundsOptions } | null>(null);
@@ -149,7 +148,7 @@ export default function MapView({ origin, rad, rows, sponsoredIds, points, onDot
     L.marker(origin, { icon: L.divIcon({ className: '', html: '<div class="you"></div>', iconSize: undefined }), interactive: false, keyboard: false }).addTo(g);
     for (const p of rows) {
       if (p.lat == null || p.lng == null) continue;
-      const m = L.marker([p.lat, p.lng], { icon: L.divIcon({ className: '', html: pinHtml(p, '', spRef.current.has(p.id)), iconSize: undefined }), title: spRef.current.has(p.id) ? `Sponsored: ${p.name}` : p.name, riseOnHover: true, zIndexOffset: spRef.current.has(p.id) ? 500 : 0 }).addTo(g);
+      const m = L.marker([p.lat, p.lng], { icon: L.divIcon({ className: '', html: pinHtml(p, ''), iconSize: undefined }), title: p.name, riseOnHover: true }).addTo(g);
       m.on('click', () => cb.current.onPick(p.id));
       m.on('mouseover', () => cb.current.onHot(p.id));
       m.on('mouseout', () => cb.current.onHot(null));
@@ -182,9 +181,8 @@ export default function MapView({ origin, rad, rows, sponsoredIds, points, onDot
   useEffect(() => {
     markers.current.forEach(({ m, p }, id) => {
       const cls = id === selected ? 'on' : id === hot ? 'hot' : typeof p.f === 'number' ? '' : 'dim';
-      const sp = spRef.current.has(id);
-      m.setIcon(L.divIcon({ className: '', html: pinHtml(p, cls, sp), iconSize: undefined }));
-      m.setZIndexOffset(id === selected ? 2000 : id === hot ? 1000 : sp ? 500 : 0);
+      m.setIcon(L.divIcon({ className: '', html: pinHtml(p, cls), iconSize: undefined }));
+      m.setZIndexOffset(id === selected ? 2000 : id === hot ? 1000 : 0);
     });
   }, [selected, hot, rows]);
 
